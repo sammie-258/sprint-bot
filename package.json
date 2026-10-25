@@ -9,6 +9,9 @@
   "author": "",
   "license": "ISC",
   "description": "WhatsApp Sprint Bot using Baileys",
+  "engines": {
+    "node": ">=22.23.4"
+  },
   "dependencies": {
     "@whiskeysockets/baileys": "^6.5.0",
     "dotenv": "^17.2.3",
