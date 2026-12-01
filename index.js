@@ -493,6 +493,56 @@ mongoose.connect(MONGO_URI).then(async () => {
 
     let isInitializing = false;
     let reconnectAttempts = 0;
+
+    const resolveWhatsAppVersion = async () => {
+        if (process.env.WA_VERSION) {
+            const parsed = process.env.WA_VERSION.split('.').map(Number);
+            if (parsed.length === 3 && parsed.every(n => Number.isFinite(n))) {
+                return { version: parsed, source: 'env WA_VERSION' };
+            }
+        }
+
+        try {
+            const waVersion = await fetchLatestWaWebVersion({ timeout: 8000 });
+            if (waVersion?.isLatest && Array.isArray(waVersion.version) && waVersion.version[2] > 1043857760) {
+                return { version: waVersion.version, source: 'web.whatsapp.com' };
+            }
+            if (waVersion?.error) {
+                console.log('⚠️ fetchLatestWaWebVersion failed:', waVersion.error.message || waVersion.error);
+            }
+        } catch (e) {
+            console.log('⚠️ fetchLatestWaWebVersion threw:', e.message);
+        }
+
+        try {
+            const resp = await fetch('https://raw.githubusercontent.com/wppconnect-team/wa-version/main/versions.json', {
+                signal: AbortSignal.timeout(8000)
+            });
+            if (resp.ok) {
+                const json = await resp.json();
+                const parsed = String(json?.currentVersion || '')
+                    .replace(/[^0-9.]/g, '')
+                    .split('.')
+                    .map(Number);
+                if (parsed.length === 3 && parsed.every(n => Number.isFinite(n)) && parsed[2] > 1043857760) {
+                    return { version: parsed, source: 'wppconnect-wa-version' };
+                }
+            }
+        } catch (e) {
+            console.log('⚠️ wppconnect version fetch failed:', e.message);
+        }
+
+        const KNOWN_GOOD_FALLBACK = [2, 3000, 1056658690];
+        try {
+            const baileysVersion = await fetchLatestBaileysVersion({ timeout: 8000 });
+            if (Array.isArray(baileysVersion?.version) && baileysVersion.version[2] >= KNOWN_GOOD_FALLBACK[2]) {
+                return { version: baileysVersion.version, source: 'baileys-github' };
+            }
+        } catch (e) {}
+
+        return { version: KNOWN_GOOD_FALLBACK, source: 'hardcoded-fallback' };
+    };
+
     const initializeBot = async () => {
         if (isInitializing) return;
         isInitializing = true;
@@ -513,20 +563,8 @@ mongoose.connect(MONGO_URI).then(async () => {
             const { state, saveCreds, clearSession } = await useMongoDBAuthState(authCollection, sessionId);
             clearAuthSession = clearSession;
 
-            let version;
-            try {
-                const waVersion = await fetchLatestWaWebVersion();
-                if (waVersion?.isLatest && Array.isArray(waVersion.version)) {
-                    version = waVersion.version;
-                } else {
-                    const baileysVersion = await fetchLatestBaileysVersion();
-                    version = baileysVersion.version;
-                }
-            } catch (e) {
-                const baileysVersion = await fetchLatestBaileysVersion();
-                version = baileysVersion.version;
-            }
-            console.log(`📡 Using WhatsApp Web version: ${version.join('.')}`);
+            const { version, source } = await resolveWhatsAppVersion();
+            console.log(`📡 Using WhatsApp Web version: ${version.join('.')} (${source})`);
 
             sock = makeWASocket({
                 version,
