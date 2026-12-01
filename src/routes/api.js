@@ -269,6 +269,7 @@ router.get('/api/admin/system', requireAdmin, async (req, res) => {
             maintenance: appState.maintenanceMode,
             isConnected: appState.isConnected,
             qrCode:      qrImage,
+            pairingCode: (!appState.isConnected && appState.pairingCodeData) ? appState.pairingCodeData : null,
             activeSprintsCount:    Object.keys(appState.activeSprints).length,
             activeDuelsCount:      Object.keys(appState.activeDuels).length,
             activePomodorosCount:  Object.keys(appState.activePomodoros).length,
@@ -278,6 +279,33 @@ router.get('/api/admin/system', requireAdmin, async (req, res) => {
     } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
+router.post('/api/admin/system/pair-code', requireAdmin, async (req, res) => {
+    try {
+        if (appState.isConnected) {
+            return res.status(400).json({ error: "WhatsApp is already connected." });
+        }
+        const digits = String(req.body?.phoneNumber || '').replace(/\D/g, '');
+        if (digits.length < 7 || digits.length > 15) {
+            return res.status(400).json({ error: "Enter a valid phone number with country code (digits only, e.g. 2348012345678)." });
+        }
+        if (!appState.sock) {
+            return res.status(503).json({ error: "WhatsApp socket is initializing. Wait a few seconds and try again." });
+        }
+        if (appState.sock.authState?.creds?.registered) {
+            return res.status(409).json({ error: "Existing credentials found. Click 'Force Re-pair' first, then request a pairing code." });
+        }
+
+        const rawCode = await appState.sock.requestPairingCode(digits);
+        const formatted = (rawCode && rawCode.length === 8) ? `${rawCode.slice(0, 4)}-${rawCode.slice(4)}` : rawCode;
+        appState.pairingCodeData = formatted;
+        console.log(`🔑 Pairing code generated for ${digits}: ${formatted}`);
+        res.json({ success: true, pairingCode: formatted });
+    } catch (e) {
+        console.error("Pairing code error:", e);
+        res.status(500).json({ error: e.message || "Failed to generate pairing code." });
+    }
+});
+
 router.post('/api/admin/system/unpair', requireAdmin, async (req, res) => {
     try {
         if (appState.sock) {
@@ -285,6 +313,7 @@ router.post('/api/admin/system/unpair', requireAdmin, async (req, res) => {
         }
         appState.isConnected = false;
         appState.qrCodeData = null;
+        appState.pairingCodeData = null;
 
         if (typeof appState.clearAuthSession === 'function') {
             await appState.clearAuthSession();

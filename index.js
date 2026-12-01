@@ -1,7 +1,7 @@
 // =======================
 //       IMPORTS
 // =======================
-const { default: makeWASocket, DisconnectReason, fetchLatestBaileysVersion, makeCacheableSignalKeyStore } = require("@whiskeysockets/baileys");
+const { default: makeWASocket, DisconnectReason, fetchLatestBaileysVersion, fetchLatestWaWebVersion, makeCacheableSignalKeyStore, Browsers } = require("@whiskeysockets/baileys");
 const pino = require("pino");
 const { useMongoDBAuthState } = require("./src/auth/useMongoDBAuthState");
 const mongoose = require("mongoose");
@@ -44,8 +44,9 @@ const requireAdmin = (req, res, next) => {
     res.status(403).json({ error: "Unauthorized" });
 };
 
-let qrCodeData    = null;
-let isConnected   = false;
+let qrCodeData      = null;
+let pairingCodeData = null;
+let isConnected     = false;
 let sock          = null;
 let clearAuthSession = null;
 let maintenanceMode = false;
@@ -151,6 +152,8 @@ app.use('/', apiRoutes({
     set isConnected(v) { isConnected = v; },
     get qrCodeData() { return qrCodeData; },
     set qrCodeData(v) { qrCodeData = v; },
+    get pairingCodeData() { return pairingCodeData; },
+    set pairingCodeData(v) { pairingCodeData = v; },
     get maintenanceMode() { return maintenanceMode; },
     set maintenanceMode(v) { maintenanceMode = v; },
     get activeSprints() { return activeSprints; },
@@ -489,6 +492,7 @@ mongoose.connect(MONGO_URI).then(async () => {
     const pinoLogger = pino({ level: 'silent' });
 
     let isInitializing = false;
+    let reconnectAttempts = 0;
     const initializeBot = async () => {
         if (isInitializing) return;
         isInitializing = true;
@@ -509,7 +513,21 @@ mongoose.connect(MONGO_URI).then(async () => {
             const { state, saveCreds, clearSession } = await useMongoDBAuthState(authCollection, sessionId);
             clearAuthSession = clearSession;
 
-            const { version } = await fetchLatestBaileysVersion();
+            let version;
+            try {
+                const waVersion = await fetchLatestWaWebVersion();
+                if (waVersion?.isLatest && Array.isArray(waVersion.version)) {
+                    version = waVersion.version;
+                } else {
+                    const baileysVersion = await fetchLatestBaileysVersion();
+                    version = baileysVersion.version;
+                }
+            } catch (e) {
+                const baileysVersion = await fetchLatestBaileysVersion();
+                version = baileysVersion.version;
+            }
+            console.log(`📡 Using WhatsApp Web version: ${version.join('.')}`);
+
             sock = makeWASocket({
                 version,
                 auth: {
@@ -517,8 +535,7 @@ mongoose.connect(MONGO_URI).then(async () => {
                     keys: makeCacheableSignalKeyStore(state.keys, pinoLogger)
                 },
                 logger: pinoLogger,
-                printQRInTerminal: true,
-                browser: ['Sprint Bot', 'Chrome', '120.0'],
+                browser: Browsers.ubuntu('Chrome'),
                 msgRetryCounterMax: 5,
                 defaultQueryTimeoutMs: 60000,
                 shouldIgnoreJid: jid => !jid || jid === 'status@broadcast' || jid.includes('broadcast'),
@@ -527,28 +544,31 @@ mongoose.connect(MONGO_URI).then(async () => {
             });
 
             isInitializing = false; // Reset initialization lock once socket is spawned
-            let reconnectAttempts = 0;
 
             sock.ev.on('connection.update', async (update) => {
                 const { connection, lastDisconnect, qr } = update;
                 if (qr) {
                     qrCodeData = qr;
-                    console.log('⚠️ New QR Code');
+                    console.log('⚠️ New QR Code ready (available on /admin and /sprint-bot-dashboard)');
                 }
                 if (connection === 'open') {
                     isConnected = true;
                     qrCodeData = null;
+                    pairingCodeData = null;
                     reconnectAttempts = 0;
                     updateGroupCache(true);
                     console.log('✅ Bot Connected (Session synchronized with MongoDB)!');
                     pushActivity('connect', 'Bot connected to WhatsApp', '✅');
                 } else if (connection === 'close') {
                     isConnected = false;
+                    qrCodeData = null;
+                    pairingCodeData = null;
                     const code = lastDisconnect?.error?.output?.statusCode;
                     console.log(`⚠️ Connection closed with status code: ${code}`);
 
-                    if (code === DisconnectReason.loggedOut) {
-                        console.log("🛑 Logged out. Clearing MongoDB session and waiting for new QR scan.");
+                    if (code === DisconnectReason.loggedOut || code === 401 || code === DisconnectReason.badSession) {
+                        console.log("🛑 Session logged out or invalid. Clearing MongoDB session and restarting for fresh pairing.");
+                        reconnectAttempts = 0;
                         if (clearAuthSession) await clearAuthSession();
                         setTimeout(() => {
                             isInitializing = false;
