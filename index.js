@@ -602,10 +602,11 @@ mongoose.connect(MONGO_URI).then(async () => {
                     qrCodeData = null;
                     pairingCodeData = null;
                     const code = lastDisconnect?.error?.output?.statusCode;
-                    console.log(`⚠️ Connection closed with status code: ${code}`);
+                    const errMsg = lastDisconnect?.error?.message || '';
+                    console.log(`⚠️ Connection closed with status code: ${code}${errMsg ? ` (${errMsg})` : ''}`);
 
-                    if (code === DisconnectReason.loggedOut || code === 401 || code === DisconnectReason.badSession) {
-                        console.log("🛑 Session logged out or invalid. Clearing MongoDB session and restarting for fresh pairing.");
+                    if (code === DisconnectReason.loggedOut) {
+                        console.log("🛑 Logged out by WhatsApp (401). Clearing MongoDB session and restarting for fresh pairing.");
                         reconnectAttempts = 0;
                         if (clearAuthSession) await clearAuthSession();
                         setTimeout(() => {
