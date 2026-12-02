@@ -464,6 +464,98 @@ module.exports = async function(m, appState) {
                         pushActivity('duel', `Duel started by @${challengerName}`, '⚔️');
                     }
 
+                    const resolveDuel = async () => {
+                        const finalDuel = activeDuels[chatId];
+                        if (!finalDuel) return null;
+                        if (finalDuel.timer) clearTimeout(finalDuel.timer);
+                        if (finalDuel.graceTimer) clearTimeout(finalDuel.graceTimer);
+                        delete activeDuels[chatId];
+
+                        const cW = finalDuel.words[finalDuel.challenger] || 0;
+                        const oW = finalDuel.words[finalDuel.opponent]   || 0;
+                        const draw     = cW === oW;
+                        const winnerId = cW > oW ? finalDuel.challenger : finalDuel.opponent;
+                        const loserId  = cW > oW ? finalDuel.opponent   : finalDuel.challenger;
+                        const winWords = Math.max(cW, oW);
+                        const loseWords = Math.min(cW, oW);
+
+                        let txt = "";
+
+                        if (finalDuel.isFish) {
+                            txt += `🎣 *FISHING DUEL FINISHED!* 🎣\n━━━━━━━━━━━━━━━━\n`;
+                            if (draw) {
+                                txt += `🤝 *DEAD HEAT DRAW!*\nBoth writers: *${cW.toLocaleString()} words*\n`;
+                                if (cW >= 150) {
+                                    const r1 = await awardFishScale(finalDuel.challenger);
+                                    const r2 = await awardFishScale(finalDuel.opponent);
+                                    txt += `\n🪙 Both reeled in *1 Fish Scale* (150+ words hit)!`;
+                                    if (r1.forged) txt += `\n✨ @${finalDuel.challenger.split('@')[0]} forged a *Streak Freeze* 🛡️! (Total: ${r1.freezes})`;
+                                    else if (r1.atCap) txt += `\n(@${finalDuel.challenger.split('@')[0]}: Freeze cap reached, banked 3/3 scales 🪙)`;
+                                    else txt += `\n(@${finalDuel.challenger.split('@')[0]}: ${r1.scales}/3 scales 🪙)`;
+
+                                    if (r2.forged) txt += `\n✨ @${finalDuel.opponent.split('@')[0]} forged a *Streak Freeze* 🛡️! (Total: ${r2.freezes})`;
+                                    else if (r2.atCap) txt += `\n(@${finalDuel.opponent.split('@')[0]}: Freeze cap reached, banked 3/3 scales 🪙)`;
+                                    else txt += `\n(@${finalDuel.opponent.split('@')[0]}: ${r2.scales}/3 scales 🪙)`;
+                                } else {
+                                    txt += `\n⚠️ Neither reached the 150-word threshold for Fish Scales! Keep casting!`;
+                                }
+                            } else {
+                                txt += `🏆 *BIG CATCH WINNER:* @${winnerId.split('@')[0]} — *${winWords.toLocaleString()} words*\n🐟 *CAUGHT:* @${loserId.split('@')[0]} — ${loseWords.toLocaleString()} words\n`;
+                                
+                                if (winWords >= 150) {
+                                    const res = await awardFishScale(winnerId);
+                                    txt += `\n🪙 @${winnerId.split('@')[0]} earned *1 Fish Scale*!`;
+                                    if (res.forged) {
+                                        txt += `\n✨ *3 FISH SCALES FORGED!* @${winnerId.split('@')[0]} unlocked *1 STREAK FREEZE* 🛡️! (Total Freezes: ${res.freezes})`;
+                                    } else if (res.atCap) {
+                                        txt += `\n_(Freeze cap reached for your rank. Scales banked at 3/3 until a freeze is used!)_`;
+                                    } else {
+                                        txt += ` (${res.scales}/3 towards a Streak Freeze 🛡️)`;
+                                    }
+                                } else {
+                                    txt += `\n⚠️ Winner logged less than 150 words, so no Fish Scale was awarded. Push harder next time!`;
+                                }
+
+                                try {
+                                    const winProf = await UserProfile.findOne({ userId: winnerId });
+                                    if (winProf) await awardBadge(winProf, 'duel_win', chatId);
+                                } catch (e) {}
+                            }
+                        } else {
+                            txt += `⚔️ *DUEL OVER!* ⚔️\n━━━━━━━━━━━━━━━━\n`;
+                            if (draw) {
+                                txt += `🤝 *IT'S A DRAW!*\nBoth: *${cW.toLocaleString()} words*\n\nHonour among wordsmiths! 🙏`;
+                            } else {
+                                txt += `🏆 *WINNER:* @${winnerId.split('@')[0]} — *${winWords.toLocaleString()} words*\n💀 *LOSER:* @${loserId.split('@')[0]} — ${loseWords.toLocaleString()} words\n\nBetter luck next time! 😤`;
+                                try {
+                                    const winProf = await UserProfile.findOne({ userId: winnerId });
+                                    if (winProf) await awardBadge(winProf, 'duel_win', chatId);
+                                } catch (e) {}
+                            }
+                        }
+
+                        // Log words to daily stats for both
+                        const resolveDate = getTodayDateGMT1();
+                        for (const [uid, words] of Object.entries(finalDuel.words)) {
+                            if (words > 0) {
+                                const name = uid === finalDuel.challenger ? finalDuel.challengerName : finalDuel.opponentName;
+                                await DailyStats.findOneAndUpdate({ userId: uid, groupId: chatId, date: resolveDate }, { name, $inc: { words }, timestamp: new Date() }, { upsert: true });
+                                await updateStreak(uid, name, words);
+                            }
+                        }
+
+                        const liveSock = appState.sock;
+                        if (liveSock) {
+                            await liveSock.sendMessage(chatId, { text: txt.trim(), mentions: [finalDuel.challenger, finalDuel.opponent] });
+                        }
+                        pushActivity('duel', `${finalDuel.isFish ? 'Fishing duel' : 'Duel'} ended in ${groupCache[chatId]?.subject || chatId}`, finalDuel.isFish ? '🎣' : '⚔️');
+                        return true;
+                    };
+
+                    if (activeDuels[chatId]) {
+                        activeDuels[chatId].resolveDuel = resolveDuel;
+                    }
+
                     const timer = setTimeout(async () => {
                         try {
                             const duel = activeDuels[chatId];
@@ -472,97 +564,24 @@ module.exports = async function(m, appState) {
                             duel.isGracePeriod = true;
                             duel.endsAt = Date.now() + (5 * 60000);
 
-                            const prefix = duel.isFish ? "🛑 *FISHING DUEL TIME'S UP!*" : "🛑 *DUEL TIME'S UP!*";
-                            await sock.sendMessage(chatId, { 
-                                text: `${prefix}\n\n@${duel.challenger.split('@')[0]} and @${duel.opponent.split('@')[0]}, put your pens down!\n\nYou have *5 minutes* to submit your final words using *!wc [number]*!`, 
-                                mentions: [duel.challenger, duel.opponent] 
-                            });
-
+                            // Schedule grace timer BEFORE sending message so a transient send error can never strand the duel
                             const graceTimer = setTimeout(async () => {
                                 try {
-                                    const finalDuel = activeDuels[chatId];
-                                    if (!finalDuel) return;
-                                    delete activeDuels[chatId];
-
-                                    const cW = finalDuel.words[finalDuel.challenger] || 0;
-                                    const oW = finalDuel.words[finalDuel.opponent]   || 0;
-                                    const draw     = cW === oW;
-                                    const winnerId = cW > oW ? finalDuel.challenger : finalDuel.opponent;
-                                    const loserId  = cW > oW ? finalDuel.opponent   : finalDuel.challenger;
-                                    const winWords = Math.max(cW, oW);
-                                    const loseWords = Math.min(cW, oW);
-
-                                    let txt = "";
-
-                                    if (finalDuel.isFish) {
-                                        txt += `🎣 *FISHING DUEL FINISHED!* 🎣\n━━━━━━━━━━━━━━━━\n`;
-                                        if (draw) {
-                                            txt += `🤝 *DEAD HEAT DRAW!*\nBoth writers: *${cW.toLocaleString()} words*\n`;
-                                            if (cW >= 150) {
-                                                const r1 = await awardFishScale(finalDuel.challenger);
-                                                const r2 = await awardFishScale(finalDuel.opponent);
-                                                txt += `\n🪙 Both reeled in *1 Fish Scale* (150+ words hit)!`;
-                                                if (r1.forged) txt += `\n✨ @${finalDuel.challenger.split('@')[0]} forged a *Streak Freeze* 🛡️! (Total: ${r1.freezes})`;
-                                                else if (r1.atCap) txt += `\n(@${finalDuel.challenger.split('@')[0]}: Freeze cap reached, banked 3/3 scales 🪙)`;
-                                                else txt += `\n(@${finalDuel.challenger.split('@')[0]}: ${r1.scales}/3 scales 🪙)`;
-
-                                                if (r2.forged) txt += `\n✨ @${finalDuel.opponent.split('@')[0]} forged a *Streak Freeze* 🛡️! (Total: ${r2.freezes})`;
-                                                else if (r2.atCap) txt += `\n(@${finalDuel.opponent.split('@')[0]}: Freeze cap reached, banked 3/3 scales 🪙)`;
-                                                else txt += `\n(@${finalDuel.opponent.split('@')[0]}: ${r2.scales}/3 scales 🪙)`;
-                                            } else {
-                                                txt += `\n⚠️ Neither reached the 150-word threshold for Fish Scales! Keep casting!`;
-                                            }
-                                        } else {
-                                            txt += `🏆 *BIG CATCH WINNER:* @${winnerId.split('@')[0]} — *${winWords.toLocaleString()} words*\n🐟 *CAUGHT:* @${loserId.split('@')[0]} — ${loseWords.toLocaleString()} words\n`;
-                                            
-                                            if (winWords >= 150) {
-                                                const res = await awardFishScale(winnerId);
-                                                txt += `\n🪙 @${winnerId.split('@')[0]} earned *1 Fish Scale*!`;
-                                                if (res.forged) {
-                                                    txt += `\n✨ *3 FISH SCALES FORGED!* @${winnerId.split('@')[0]} unlocked *1 STREAK FREEZE* 🛡️! (Total Freezes: ${res.freezes})`;
-                                                } else if (res.atCap) {
-                                                    txt += `\n_(Freeze cap reached for your rank. Scales banked at 3/3 until a freeze is used!)_`;
-                                                } else {
-                                                    txt += ` (${res.scales}/3 towards a Streak Freeze 🛡️)`;
-                                                }
-                                            } else {
-                                                txt += `\n⚠️ Winner logged less than 150 words, so no Fish Scale was awarded. Push harder next time!`;
-                                            }
-
-                                            try {
-                                                const winProf = await UserProfile.findOne({ userId: winnerId });
-                                                if (winProf) await awardBadge(winProf, 'duel_win', chatId);
-                                            } catch (e) {}
-                                        }
-                                    } else {
-                                        txt += `⚔️ *DUEL OVER!* ⚔️\n━━━━━━━━━━━━━━━━\n`;
-                                        if (draw) {
-                                            txt += `🤝 *IT'S A DRAW!*\nBoth: *${cW.toLocaleString()} words*\n\nHonour among wordsmiths! 🙏`;
-                                        } else {
-                                            txt += `🏆 *WINNER:* @${winnerId.split('@')[0]} — *${winWords.toLocaleString()} words*\n💀 *LOSER:* @${loserId.split('@')[0]} — ${loseWords.toLocaleString()} words\n\nBetter luck next time! 😤`;
-                                            try {
-                                                const winProf = await UserProfile.findOne({ userId: winnerId });
-                                                if (winProf) await awardBadge(winProf, 'duel_win', chatId);
-                                            } catch (e) {}
-                                        }
-                                    }
-
-                                    // Log words to daily stats for both
-                                    for (const [uid, words] of Object.entries(finalDuel.words)) {
-                                        if (words > 0) {
-                                            const name = uid === finalDuel.challenger ? finalDuel.challengerName : finalDuel.opponentName;
-                                            await DailyStats.findOneAndUpdate({ userId: uid, groupId: chatId, date: todayStr }, { name, $inc: { words }, timestamp: new Date() }, { upsert: true });
-                                            await updateStreak(uid, name, words);
-                                        }
-                                    }
-
-                                    await sock.sendMessage(chatId, { text: txt.trim(), mentions: [finalDuel.challenger, finalDuel.opponent] });
-                                    pushActivity('duel', `${finalDuel.isFish ? 'Fishing duel' : 'Duel'} ended in ${groupCache[chatId]?.subject || chatId}`, finalDuel.isFish ? '🎣' : '⚔️');
+                                    await resolveDuel();
                                 } catch (e) {
                                     console.error("⚠️ Error in duel resolution timer:", e);
                                 }
                             }, 5 * 60000);
                             duel.graceTimer = graceTimer;
+
+                            const prefix = duel.isFish ? "🛑 *FISHING DUEL TIME'S UP!*" : "🛑 *DUEL TIME'S UP!*";
+                            const liveSock = appState.sock;
+                            if (liveSock) {
+                                await liveSock.sendMessage(chatId, { 
+                                    text: `${prefix}\n\n@${duel.challenger.split('@')[0]} and @${duel.opponent.split('@')[0]}, put your pens down!\n\nYou have *5 minutes* to submit your final words using *!wc [number]* (or type *!finish* once both have logged)!`, 
+                                    mentions: [duel.challenger, duel.opponent] 
+                                });
+                            }
                         } catch (e) {
                             console.error("⚠️ Error in duel end timer:", e);
                         }
@@ -662,10 +681,13 @@ module.exports = async function(m, appState) {
                         try {
                             if (pendingFish && pendingFish[chatId] && pendingFish[chatId].target === targetId) {
                                 delete pendingFish[chatId];
-                                await sock.sendMessage(chatId, {
-                                    text: `🐟 *THE FISH GOT AWAY!*\n\n@${targetId.split('@')[0]} didn't take the bait in time. The line reeled back empty! 🌊`,
-                                    mentions: [targetId]
-                                });
+                                const liveSock = appState.sock;
+                                if (liveSock) {
+                                    await liveSock.sendMessage(chatId, {
+                                        text: `🐟 *THE FISH GOT AWAY!*\n\n@${targetId.split('@')[0]} didn't take the bait in time. The line reeled back empty! 🌊`,
+                                        mentions: [targetId]
+                                    });
+                                }
                             }
                         } catch (e) {
                             console.error("Fish timeout error:", e);
@@ -765,9 +787,10 @@ module.exports = async function(m, appState) {
                         }
                         if (isAdd) duel.words[senderId] = (duel.words[senderId] || 0) + c;
                         else duel.words[senderId] = c;
-                        const left = Math.ceil((duel.endsAt - Date.now()) / 60000);
+                        const left = Math.max(0, Math.ceil((duel.endsAt - Date.now()) / 60000));
                         const label = duel.isFish ? '🎣 Fishing Duel' : '⚔️ Duel';
-                        return sock.sendMessage(chatId, { text: `✅ ${label}: *${duel.words[senderId].toLocaleString()} words* | ${left}m left` }, { quoted: msg });
+                        const timeText = left > 0 ? `${left}m left` : `Time's up! Type !finish to wrap up`;
+                        return sock.sendMessage(chatId, { text: `✅ ${label}: *${duel.words[senderId].toLocaleString()} words* | ${timeText}` }, { quoted: msg });
                     }
 
                     if (!sprint.participants[senderId]) sprint.participants[senderId] = { name: senderName, words: 0 };
@@ -778,7 +801,18 @@ module.exports = async function(m, appState) {
 
                 // ── !FINISH ─────────────────────────────────────────────────────────
                 if (command === "!finish") {
-                    if (!activeSprints[chatId]) return sock.sendMessage(chatId, { text: "❌ No active sprint." }, { quoted: msg });
+                    if (activeDuels[chatId] && !activeSprints[chatId]) {
+                        const duel = activeDuels[chatId];
+                        const isOver = duel.isGracePeriod || Date.now() >= duel.endsAt;
+                        const isParticipant = senderId === duel.challenger || senderId === duel.opponent;
+                        if (!isOver && !isParticipant) {
+                            return sock.sendMessage(chatId, { text: "⏳ A duel is still in progress! Wait for time's up or let a participant finish it." }, { quoted: msg });
+                        }
+                        if (typeof duel.resolveDuel === 'function') {
+                            return await duel.resolveDuel();
+                        }
+                    }
+                    if (!activeSprints[chatId]) return sock.sendMessage(chatId, { text: "❌ No active sprint or duel." }, { quoted: msg });
                     const result = await finishSprint(chatId, todayStr);
                     if (result && activePomodoros[chatId]) {
                         const pomo = activePomodoros[chatId];
@@ -792,10 +826,13 @@ module.exports = async function(m, appState) {
                             await sock.sendMessage(chatId, { text: `☕ *Break Time!* ${pomo.breakTime} minutes.\nRound ${round}/${pomo.totalRounds} starts after.` });
                             const breakTimer = setTimeout(async () => {
                                 if (activePomodoros[chatId]) {
-                                    await sock.sendMessage(chatId, {
-                                        text: `🍅 *Break Over!* Round ${round}/${pomo.totalRounds} starting NOW! ${pomo.lastParticipants.map(id => '@' + id.split('@')[0]).join(' ')}`,
-                                        mentions: pomo.lastParticipants
-                                    });
+                                    const liveSock = appState.sock;
+                                    if (liveSock) {
+                                        await liveSock.sendMessage(chatId, {
+                                            text: `🍅 *Break Over!* Round ${round}/${pomo.totalRounds} starting NOW! ${pomo.lastParticipants.map(id => '@' + id.split('@')[0]).join(' ')}`,
+                                            mentions: pomo.lastParticipants
+                                        });
+                                    }
                                     await startSprintSession(chatId, pomo.sprintTime);
                                 }
                             }, pomo.breakTime * 60000);
