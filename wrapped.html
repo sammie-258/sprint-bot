@@ -575,8 +575,9 @@
                     <div class="bg-shape blob-spin" style="top:-60px;right:-60px;width:200px;height:200px;border-radius:46px;border:2px dashed rgba(190,242,100,0.28);"></div>
                     <div class="bg-shape blob-float" style="bottom:80px;left:-50px;width:155px;height:155px;border-radius:50%;background:radial-gradient(circle, rgba(244,114,182,0.38), transparent 70%);"></div>
                     <div class="slide-body">
-                        <div class="anim-left inline-flex items-center gap-2 self-start px-3 py-1 rounded-full bg-white/15 border border-white/25" style="--d:0.06s">
-                            <span class="text-[11px] font-extrabold text-lime-300" id="s0-authorPill">✍️ Writer • 👑 Rank</span>
+                        <div class="anim-left flex flex-wrap items-center gap-1.5" style="--d:0.06s">
+                            <span class="inline-flex items-center px-3 py-1 rounded-full bg-white/15 border border-white/25 text-[11px] font-extrabold text-lime-300" id="s0-authorPill">✍️ Writer • 👑 Rank</span>
+                            <span class="hidden inline-flex items-center px-2.5 py-1 rounded-full bg-black/35 border border-white/20 k-mono text-[10px] font-bold text-pink-200" id="s0-joinedPill">🗓️ Since —</span>
                         </div>
                         <p class="anim-up k-mono text-[11px] font-bold tracking-[0.18em] uppercase text-pink-200" style="--d:0.18s">
                             THIS YEAR, YOU POURED DOWN
@@ -627,6 +628,9 @@
                             <div class="flex items-baseline gap-2 mt-1">
                                 <span class="k-num text-4xl font-black text-white" id="s1-avgDay">0</span>
                                 <span class="text-xs font-bold text-white/75">words per active day</span>
+                            </div>
+                            <div class="hidden mt-2 pt-2 border-t border-white/15 k-mono text-[10.5px] font-bold text-pink-200" id="s1-joinedLine">
+                                🗓️ Joined Sprint-Bot —
                             </div>
                         </div>
                     </div>
@@ -959,7 +963,7 @@
                             </div>
                         </div>
                     </div>
-                    <div class="slide-footer-tag">SPRINT-BOT WRAPPED • {{YEAR}}</div>
+                    <div class="slide-footer-tag" id="s11-footerTag">SPRINT-BOT WRAPPED • {{YEAR}}</div>
                 </section>
 
             </div>
@@ -1010,18 +1014,18 @@
         const WRAPPED_DATA = {{WRAPPED_DATA_JSON}};
 
         const SLIDES = [
-            { id: 'volume',       title: 'The Big Volume',         duration: 6000 },
-            { id: 'standing',     title: 'Community Standing',     duration: 5800 },
-            { id: 'monthly',      title: 'Your Peak Era',          duration: 6200 },
-            { id: 'consistency',  title: 'Consistency & Streaks',  duration: 6200 },
-            { id: 'rhythm',       title: 'Your Writing Rhythm',    duration: 6200 },
-            { id: 'homebase',     title: 'Your Home Base GC',      duration: 6000 },
-            { id: 'groups',       title: 'Your Writing Circles',   duration: 6800 },
-            { id: 'sprints',      title: 'Sprint Arena',           duration: 6200 },
-            { id: 'squad',        title: 'Your Sprint Squad',      duration: 6400 },
-            { id: 'trophies',     title: 'Trophies & Milestones',  duration: 6400 },
-            { id: 'persona',      title: 'Writer Persona Reveal',  duration: 7200 },
-            { id: 'summary',      title: 'Full Master Summary',    duration: 8500 }
+            { id: 'volume',       title: 'The Big Volume',         duration: 7500 },
+            { id: 'standing',     title: 'Community Standing',     duration: 7500 },
+            { id: 'monthly',      title: 'Your Peak Era',          duration: 7500 },
+            { id: 'consistency',  title: 'Consistency & Streaks',  duration: 7500 },
+            { id: 'rhythm',       title: 'Your Writing Rhythm',    duration: 7500 },
+            { id: 'homebase',     title: 'Your Home Base GC',      duration: 7500 },
+            { id: 'groups',       title: 'Your Writing Circles',   duration: 7500 },
+            { id: 'sprints',      title: 'Sprint Arena',           duration: 7500 },
+            { id: 'squad',        title: 'Your Sprint Squad',      duration: 7500 },
+            { id: 'trophies',     title: 'Trophies & Milestones',  duration: 7500 },
+            { id: 'persona',      title: 'Writer Persona Reveal',  duration: 7500 },
+            { id: 'summary',      title: 'Full Master Summary',    duration: 7500 }
         ];
 
         const MONTH_LABELS = ['J','F','M','A','M','J','J','A','S','O','N','D'];
@@ -1232,6 +1236,11 @@
 
             // Slide 0: Big Volume
             document.getElementById('s0-authorPill').textContent = `✍️ ${d.userName} • 👑 ${d.rank}`;
+            if (d.joinedDate) {
+                const jp = document.getElementById('s0-joinedPill');
+                jp.textContent = `🗓️ Since ${d.joinedMonthYear || d.joinedDate}`;
+                jp.classList.remove('hidden');
+            }
             document.getElementById('s0-novelPill').textContent = `That's ${d.novelText}`;
             document.getElementById('s0-pages').textContent = `~${Number(d.pagesWritten ?? Math.round(totalWords / 250)).toLocaleString()}`;
             document.getElementById('s0-readHrs').textContent = `${d.readingHours ?? (totalWords / 15000).toFixed(1)}h`;
@@ -1240,6 +1249,12 @@
             const topPct = d.topPercentile ?? 10;
             document.getElementById('s1-topPct').textContent = `TOP ${topPct}%`;
             document.getElementById('s1-rankCopy').textContent = `Ranked #${d.communityRank || 1} of ${Number(d.communityTotalWriters || 1).toLocaleString()} active writers`;
+            if (d.joinedDate) {
+                const jl = document.getElementById('s1-joinedLine');
+                const daysStr = d.daysSinceJoined ? ` • ${Number(d.daysSinceJoined).toLocaleString()} days writing with us` : '';
+                jl.textContent = `🗓️ Joined Sprint-Bot ${d.joinedDate}${daysStr}`;
+                jl.classList.remove('hidden');
+            }
 
             // Slide 2: Peak Era (12-Month Chart)
             document.getElementById('s2-bestMonthName').textContent = (d.bestMonth?.name || '—').toUpperCase();
@@ -1395,6 +1410,9 @@
             document.getElementById('s11-hours').textContent = `${d.sprintHours || 0}h`;
             document.getElementById('s11-topGroup').textContent = topGroup.name || '—';
             document.getElementById('s11-bestMonth').textContent = d.bestMonth?.name || '—';
+            if (d.joinedDate) {
+                document.getElementById('s11-footerTag').textContent = `MEMBER SINCE ${(d.joinedMonthYear || d.joinedDate).toUpperCase()} • SPRINT-BOT {{YEAR}}`;
+            }
         }
 
         // Animated Counters & Chart Triggers
@@ -1762,10 +1780,14 @@
                 rr(ctx, (W - 640) / 2, y + 385, 640, 74, 37, 'rgba(255,255,255,0.14)', borderCol, 2);
                 ctx.fillStyle = '#fbcfe8'; ctx.font = `700 26px 'Plus Jakarta Sans', sans-serif`;
                 ctx.fillText(`Ranked #${d.communityRank || 1} of ${Number(d.communityTotalWriters || 1).toLocaleString()} active writers`, W / 2, y + 432);
-                y += 570; rr(ctx, BX, y, BW, 250, 38, cardFill, borderCol, 2);
+                y += 570; rr(ctx, BX, y, BW, d.joinedDate ? 310 : 250, 38, cardFill, borderCol, 2);
                 ctx.textAlign = 'left'; ctx.fillStyle = p.accent; ctx.font = `700 24px 'Space Grotesk', sans-serif`; ctx.fillText('✍️ DAILY AVERAGE OUTPUT', BX + 44, y + 66);
                 ctx.fillStyle = '#ffffff'; ctx.font = `900 92px 'Outfit', sans-serif`; ctx.fillText(`${Number(d.avgWordsPerDay || 0).toLocaleString()}`, BX + 44, y + 178);
                 ctx.fillStyle = 'rgba(255,255,255,0.78)'; ctx.font = `600 26px 'Plus Jakarta Sans', sans-serif`; ctx.fillText('words per active writing day', BX + 44, y + 220);
+                if (d.joinedDate) {
+                    ctx.fillStyle = '#fbcfe8'; ctx.font = `700 24px 'Space Grotesk', sans-serif`;
+                    ctx.fillText(`🗓️ Joined Sprint-Bot ${d.joinedDate}${d.daysSinceJoined ? ` • ${Number(d.daysSinceJoined).toLocaleString()} days ago` : ''}`, BX + 44, y + 278);
+                }
             }
             else if (slideIdx === 2) {
                 let y = 210;

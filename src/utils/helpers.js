@@ -363,6 +363,21 @@ const calculateUserWrapped = async (userId, targetYear = null) => {
     const pagesWritten = Math.round(totalWords / 250);
     const readingHours = (totalWords / 15000).toFixed(1);
 
+    // Joined Sprint-Bot date (from profile.joinedAt, fallback to earliest DailyStats date)
+    let joinedRaw = profile?.joinedAt ? new Date(profile.joinedAt) : null;
+    if ((!joinedRaw || isNaN(joinedRaw.getTime())) && allDailyStats.length > 0 && allDailyStats[0]._id) {
+        joinedRaw = new Date(`${allDailyStats[0]._id}T00:00:00.000Z`);
+    }
+    const joinedDate = joinedRaw && !isNaN(joinedRaw.getTime())
+        ? joinedRaw.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+        : null;
+    const joinedMonthYear = joinedRaw && !isNaN(joinedRaw.getTime())
+        ? joinedRaw.toLocaleDateString('en-US', { month: 'short', year: 'numeric' })
+        : null;
+    const daysSinceJoined = joinedRaw && !isNaN(joinedRaw.getTime())
+        ? Math.max(1, Math.floor((Date.now() - joinedRaw.getTime()) / 86400000))
+        : null;
+
     // Community Standing & Percentile
     const communityTotalWriters = Math.max(1, communityTotals.length);
     let communityRank = communityTotals.findIndex(u => allUserIds.includes(u._id)) + 1;
@@ -637,6 +652,9 @@ const calculateUserWrapped = async (userId, targetYear = null) => {
         userId,
         userName,
         year: isAllTime ? 'All-Time' : year,
+        joinedDate,
+        joinedMonthYear,
+        daysSinceJoined,
         totalWords,
         avgWordsPerDay,
         pagesWritten,
