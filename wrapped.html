@@ -16,8 +16,6 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700;800;900&family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Space+Grotesk:wght@600;700&family=Syne:wght@700;800&display=swap" rel="stylesheet">
     <script src="https://cdn.tailwindcss.com"></script>
-    <!-- JSZip for 1-Tap All Stories Download -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 
     <style>
         :root {
@@ -912,54 +910,54 @@
 
                 <!-- SLIDE 11: FULL MASTER SUMMARY -->
                 <section class="slide slide-11" data-slide="11">
-                    <div class="slide-body justify-between gap-2">
-                        <div class="pop-card-bright p-3 anim-up" style="--d:0.06s">
-                            <div class="flex items-center gap-2.5">
+                    <div class="slide-body justify-center gap-2.5">
+                        <div class="pop-card-bright p-3.5 anim-up" style="--d:0.06s">
+                            <div class="flex items-center gap-3">
                                 <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-lime-300 via-cyan-300 to-fuchsia-400 flex items-center justify-center k-display text-xl font-extrabold text-slate-950 shrink-0 shadow-lg" id="s11-initial">W</div>
                                 <div class="min-w-0 text-left flex-1">
                                     <div class="k-display text-base font-extrabold text-white truncate" id="s11-name">{{USER_NAME}}</div>
                                     <div class="k-mono text-[9.5px] font-bold text-lime-300 uppercase tracking-wider truncate" id="s11-rank">👑 RANK • TOP 1%</div>
                                 </div>
                             </div>
-                            <div class="mt-2 px-2.5 py-1 rounded-xl bg-black/40 border border-white/15 flex items-center gap-2">
+                            <div class="mt-2.5 px-3 py-1.5 rounded-xl bg-black/40 border border-white/15 flex items-center gap-2">
                                 <span class="text-sm" id="s11-personaIcon">✍️</span>
                                 <span class="text-[11px] font-extrabold text-fuchsia-200 truncate" id="s11-personaTitle">Persona</span>
                             </div>
                         </div>
 
-                        <div class="pop-card p-3 text-center anim-pop" style="--d:0.2s; background: linear-gradient(135deg, rgba(124,58,237,0.45), rgba(236,72,153,0.35)); border-color: rgba(255,255,255,0.28);">
+                        <div class="pop-card p-3.5 text-center anim-pop" style="--d:0.2s; background: linear-gradient(135deg, rgba(124,58,237,0.45), rgba(236,72,153,0.35)); border-color: rgba(255,255,255,0.28);">
                             <div class="k-mono text-[9.5px] font-bold tracking-[0.18em] text-white/80 uppercase">TOTAL WORDS WRITTEN</div>
                             <div class="k-num text-4xl font-black text-white leading-tight mt-0.5" id="s11-words">0</div>
-                            <div class="inline-block mt-1 px-3 py-0.5 rounded-full bg-lime-300 text-slate-950 text-[10.5px] font-extrabold" id="s11-novel">~0 chapters</div>
+                            <div class="inline-block mt-1.5 px-3 py-0.5 rounded-full bg-lime-300 text-slate-950 text-[10.5px] font-extrabold" id="s11-novel">~0 chapters</div>
                         </div>
 
-                        <div class="grid grid-cols-2 gap-1.5 anim-up" style="--d:0.34s">
-                            <div class="pop-card p-2.5">
+                        <div class="grid grid-cols-2 gap-2 anim-up" style="--d:0.34s">
+                            <div class="pop-card p-3">
                                 <div class="k-mono text-[9px] font-bold text-white/70">📅 ACTIVE DAYS</div>
-                                <div class="k-num text-xl font-black text-white mt-0.5" id="s11-days">0</div>
+                                <div class="k-num text-2xl font-black text-white mt-0.5 leading-none" id="s11-days">0</div>
                             </div>
-                            <div class="pop-card p-2.5">
+                            <div class="pop-card p-3">
                                 <div class="k-mono text-[9px] font-bold text-white/70">🔥 BEST STREAK</div>
-                                <div class="k-num text-xl font-black text-amber-300 mt-0.5" id="s11-streak">0d</div>
+                                <div class="k-num text-2xl font-black text-amber-300 mt-0.5 leading-none" id="s11-streak">0d</div>
                             </div>
-                            <div class="pop-card p-2.5">
+                            <div class="pop-card p-3">
                                 <div class="k-mono text-[9px] font-bold text-white/70">⚡ PEAK SPEED</div>
-                                <div class="k-num text-xl font-black text-cyan-300 mt-0.5" id="s11-wpm">0 WPM</div>
+                                <div class="k-num text-2xl font-black text-cyan-300 mt-0.5 leading-none" id="s11-wpm">0 WPM</div>
                             </div>
-                            <div class="pop-card p-2.5">
+                            <div class="pop-card p-3">
                                 <div class="k-mono text-[9px] font-bold text-white/70">⏱️ FOCUS TIME</div>
-                                <div class="k-num text-xl font-black text-pink-300 mt-0.5" id="s11-hours">0h</div>
+                                <div class="k-num text-2xl font-black text-pink-300 mt-0.5 leading-none" id="s11-hours">0h</div>
                             </div>
                         </div>
 
-                        <div class="grid grid-cols-2 gap-1.5 anim-up" style="--d:0.48s">
-                            <div class="pop-card p-2.5">
+                        <div class="grid grid-cols-2 gap-2 anim-up" style="--d:0.48s">
+                            <div class="pop-card p-3 min-w-0">
                                 <div class="k-mono text-[9px] font-bold text-emerald-300">🏠 TOP GROUP</div>
-                                <div class="k-display text-[11px] font-extrabold text-white mt-0.5 truncate" id="s11-topGroup">—</div>
+                                <div class="k-display text-xs font-extrabold text-white mt-1 truncate" id="s11-topGroup">—</div>
                             </div>
-                            <div class="pop-card p-2.5">
+                            <div class="pop-card p-3 min-w-0">
                                 <div class="k-mono text-[9px] font-bold text-amber-300">📈 PEAK MONTH</div>
-                                <div class="k-display text-[11px] font-extrabold text-white mt-0.5 truncate uppercase" id="s11-bestMonth">—</div>
+                                <div class="k-display text-xs font-extrabold text-white mt-1 truncate uppercase" id="s11-bestMonth">—</div>
                             </div>
                         </div>
                     </div>
@@ -988,19 +986,24 @@
             <span>⛶</span> FULLSCREEN &amp; RECORD MODE (WITH SOUND)
         </button>
 
-        <!-- Still Image Share & Download Actions -->
+        <!-- Still Image & Video Download Actions -->
         <div class="chrome-hide w-full grid grid-cols-2 gap-2.5 mt-2.5">
             <button id="downloadThisBtn" class="flex items-center justify-center gap-1.5 py-3 px-3 rounded-xl font-extrabold text-xs text-white bg-white/10 hover:bg-white/15 border border-white/15 active:scale-95 transition cursor-pointer">
-                <span>🖼️</span> Save Slide Image
+                <span>🖼️</span> Save This Slide
             </button>
             <button id="downloadAllBtn" class="flex items-center justify-center gap-1.5 py-3 px-3 rounded-xl font-extrabold text-xs text-white bg-gradient-to-r from-violet-600 to-fuchsia-600 hover:from-violet-500 hover:to-fuchsia-500 active:scale-95 transition shadow-lg shadow-fuchsia-600/20 cursor-pointer">
-                <span id="zipIcon">📦</span> <span id="zipText">Save All 12 (ZIP)</span>
+                <span id="allIcon">📲</span> <span id="allText">Save All 12 Images</span>
             </button>
         </div>
 
-        <button id="shareBtn" class="chrome-hide w-full flex items-center justify-center gap-2 py-3 px-4 rounded-xl font-extrabold text-xs text-slate-100 bg-slate-900/90 hover:bg-slate-800 border border-slate-700/80 active:scale-95 transition mt-2.5 cursor-pointer">
-            <span>💬</span> Share Still Image to WhatsApp
-        </button>
+        <div class="chrome-hide w-full grid grid-cols-2 gap-2.5 mt-2.5">
+            <button id="downloadVideoBtn" class="flex items-center justify-center gap-1.5 py-3 px-3 rounded-xl font-extrabold text-xs text-white bg-gradient-to-r from-amber-500 to-rose-500 hover:from-amber-400 hover:to-rose-400 active:scale-95 transition shadow-lg shadow-rose-500/20 cursor-pointer">
+                <span id="vidIcon">🎬</span> <span id="vidText">Save as Video</span>
+            </button>
+            <button id="shareBtn" class="flex items-center justify-center gap-1.5 py-3 px-3 rounded-xl font-extrabold text-xs text-slate-100 bg-slate-900/90 hover:bg-slate-800 border border-slate-700/80 active:scale-95 transition cursor-pointer">
+                <span>💬</span> Share to WhatsApp
+            </button>
+        </div>
 
         <p class="chrome-hide text-[11px] text-slate-400 text-center mt-3 leading-relaxed">
             Tap left/right to flip • Press &amp; hold to pause • Use Fullscreen to screen-record with audio!
@@ -1071,6 +1074,10 @@
                     this.masterGain = this.ctx.createGain();
                     this.masterGain.gain.value = this.isMuted ? 0 : 0.72;
                     this.masterGain.connect(this.ctx.destination);
+                    if (typeof this.ctx.createMediaStreamDestination === 'function') {
+                        this.streamDest = this.ctx.createMediaStreamDestination();
+                        this.masterGain.connect(this.streamDest);
+                    }
                     this.musicGain = this.ctx.createGain();
                     this.musicGain.gain.value = 0.42;
                     this.musicGain.connect(this.masterGain);
@@ -2047,39 +2054,207 @@
             link.click();
         };
 
+        // Download All 12 Slides One-by-One as Single PNG Images
         document.getElementById('downloadAllBtn').onclick = async () => {
-            const zipText = document.getElementById('zipText'), zipIcon = document.getElementById('zipIcon'), orig = zipText.textContent;
-            zipIcon.textContent = '⏳'; zipText.textContent = 'Rendering...';
+            const btn = document.getElementById('downloadAllBtn');
+            const allText = document.getElementById('allText');
+            const allIcon = document.getElementById('allIcon');
+            const orig = allText.textContent;
+            if (btn.disabled) return;
+            btn.disabled = true;
+            allIcon.textContent = '⏳';
+
             try {
-                const offCanvas = document.createElement('canvas'); offCanvas.width = 1080; offCanvas.height = 1920;
-                if (window.JSZip) {
-                    const zip = new JSZip();
-                    for (let i = 0; i < SLIDES.length; i++) {
-                        zipText.textContent = `Slide ${i + 1}/${SLIDES.length}...`;
-                        await renderExportSlide(i, offCanvas);
-                        const base64 = offCanvas.toDataURL('image/png', 1.0).replace(/^data:image\/png;base64,/, '');
-                        zip.file(`${WRAPPED_DATA.userName}-Wrapped-${WRAPPED_DATA.year}-${pad2(i + 1)}-${SLIDES[i].id}.png`, base64, { base64: true });
-                    }
-                    zipText.textContent = 'Zipping...';
-                    const blob = await zip.generateAsync({ type: 'blob' });
+                const offCanvas = document.createElement('canvas');
+                offCanvas.width = 1080; offCanvas.height = 1920;
+                for (let i = 0; i < SLIDES.length; i++) {
+                    allText.textContent = `Saving ${i + 1}/${SLIDES.length}...`;
+                    await renderExportSlide(i, offCanvas);
+                    const blob = await new Promise(resolve => offCanvas.toBlob(resolve, 'image/png'));
+                    const url = URL.createObjectURL(blob);
                     const link = document.createElement('a');
-                    link.download = `${WRAPPED_DATA.userName}-SprintBot-Wrapped-${WRAPPED_DATA.year}-All12Slides.zip`;
-                    link.href = URL.createObjectURL(blob); link.click();
-                    setTimeout(() => URL.revokeObjectURL(link.href), 10000);
-                } else {
-                    for (let i = 0; i < SLIDES.length; i++) {
-                        await renderExportSlide(i, offCanvas);
-                        const link = document.createElement('a');
-                        link.download = `${WRAPPED_DATA.userName}-Wrapped-${WRAPPED_DATA.year}-${pad2(i + 1)}-${SLIDES[i].id}.png`;
-                        link.href = offCanvas.toDataURL('image/png', 1.0); link.click();
-                        await new Promise(r => setTimeout(r, 300));
+                    link.download = `${WRAPPED_DATA.userName}-Wrapped-${WRAPPED_DATA.year}-${pad2(i + 1)}-${SLIDES[i].id}.png`;
+                    link.href = url;
+                    document.body.appendChild(link);
+                    link.click();
+                    document.body.removeChild(link);
+                    setTimeout(() => URL.revokeObjectURL(url), 8000);
+                    await new Promise(r => setTimeout(r, 480));
+                }
+                allIcon.textContent = '✅';
+                allText.textContent = 'All 12 Saved!';
+                setTimeout(() => { allIcon.textContent = '📲'; allText.textContent = orig; }, 2200);
+            } catch (err) {
+                console.error('Sequential download error:', err);
+                allIcon.textContent = '📲';
+                allText.textContent = orig;
+            } finally {
+                btn.disabled = false;
+            }
+        };
+
+        // Export All 12 Slides as Animated Video (With Synth Soundtrack!)
+        let isExportingVideo = false;
+        let cancelVideoExport = false;
+
+        document.getElementById('downloadVideoBtn').onclick = async () => {
+            const vidText = document.getElementById('vidText');
+            const vidIcon = document.getElementById('vidIcon');
+
+            if (isExportingVideo) {
+                cancelVideoExport = true;
+                return;
+            }
+
+            if (typeof MediaRecorder === 'undefined' || !HTMLCanvasElement.prototype.captureStream) {
+                alert('Direct video export is not supported in this browser. Tap "Fullscreen & Record Mode" to screen-record cleanly with sound!');
+                return;
+            }
+
+            isExportingVideo = true;
+            cancelVideoExport = false;
+            vidIcon.textContent = '⏳';
+            vidText.textContent = 'Preparing 12 slides...';
+
+            try {
+                // 1. Pre-render all 12 slides at crisp 720x1280 for fast smooth encoding
+                const W = 720, H = 1280;
+                const slideFrames = [];
+                const hiCanvas = document.createElement('canvas');
+                hiCanvas.width = 1080; hiCanvas.height = 1920;
+
+                for (let i = 0; i < SLIDES.length; i++) {
+                    if (cancelVideoExport) throw new Error('CANCELLED');
+                    vidText.textContent = `Rendering ${i + 1}/${SLIDES.length}...`;
+                    await renderExportSlide(i, hiCanvas);
+                    const frame = document.createElement('canvas');
+                    frame.width = W; frame.height = H;
+                    frame.getContext('2d').drawImage(hiCanvas, 0, 0, W, H);
+                    slideFrames.push(frame);
+                }
+
+                // 2. Setup video + audio MediaStream
+                const recCanvas = document.createElement('canvas');
+                recCanvas.width = W; recCanvas.height = H;
+                const rCtx = recCanvas.getContext('2d');
+
+                const wasMuted = audioEngine.isMuted;
+                audioEngine.init();
+                audioEngine.setMuted(false);
+                audioEngine.startMusic();
+
+                const videoStream = recCanvas.captureStream(30);
+                const tracks = [...videoStream.getVideoTracks()];
+                if (audioEngine.streamDest && audioEngine.streamDest.stream) {
+                    tracks.push(...audioEngine.streamDest.stream.getAudioTracks());
+                }
+                const combinedStream = new MediaStream(tracks);
+
+                const mimeCandidates = [
+                    'video/mp4;codecs=avc1.42E01E,mp4a.40.2',
+                    'video/mp4',
+                    'video/webm;codecs=vp9,opus',
+                    'video/webm;codecs=vp8,opus',
+                    'video/webm'
+                ];
+                const mimeType = mimeCandidates.find(m => MediaRecorder.isTypeSupported(m)) || '';
+                const ext = mimeType.includes('mp4') ? 'mp4' : 'webm';
+                const recorder = new MediaRecorder(combinedStream, mimeType ? { mimeType, videoBitsPerSecond: 4200000 } : undefined);
+                const chunks = [];
+                recorder.ondataavailable = (e) => { if (e.data && e.data.size > 0) chunks.push(e.data); };
+
+                const stoppedPromise = new Promise(resolve => { recorder.onstop = resolve; });
+                recorder.start(200);
+
+                // 3. Animate 12 slides (3.5s per slide = ~42s snappy reel with crossfades & subtle zoom)
+                const msPerSlide = 3500;
+                const fadeMs = 450;
+                const totalMs = SLIDES.length * msPerSlide;
+                const startT = performance.now();
+
+                await new Promise((resolve) => {
+                    function drawVideoFrame(now) {
+                        if (cancelVideoExport) { resolve(); return; }
+                        const elapsed = now - startT;
+                        if (elapsed >= totalMs) { resolve(); return; }
+
+                        const idx = Math.min(SLIDES.length - 1, Math.floor(elapsed / msPerSlide));
+                        const localT = elapsed - idx * msPerSlide;
+                        const progress = localT / msPerSlide;
+
+                        vidIcon.textContent = '🔴';
+                        vidText.textContent = `Recording ${idx + 1}/${SLIDES.length} (Tap to stop)`;
+
+                        // Subtle Ken Burns zoom
+                        const scale = 1.0 + progress * 0.035;
+                        rCtx.clearRect(0, 0, W, H);
+                        rCtx.save();
+                        rCtx.translate(W / 2, H / 2);
+                        rCtx.scale(scale, scale);
+                        rCtx.drawImage(slideFrames[idx], -W / 2, -H / 2, W, H);
+                        rCtx.restore();
+
+                        // Smooth crossfade from previous slide
+                        if (idx > 0 && localT < fadeMs) {
+                            const alpha = 1 - (localT / fadeMs);
+                            rCtx.save();
+                            rCtx.globalAlpha = alpha;
+                            rCtx.drawImage(slideFrames[idx - 1], 0, 0, W, H);
+                            rCtx.restore();
+                        }
+
+                        // Top Story Progress Bars
+                        const segGap = 4, padX = 24, barY = 20;
+                        const segW = (W - padX * 2 - segGap * (SLIDES.length - 1)) / SLIDES.length;
+                        for (let s = 0; s < SLIDES.length; s++) {
+                            const sx = padX + s * (segW + segGap);
+                            rCtx.fillStyle = 'rgba(255,255,255,0.28)';
+                            rCtx.fillRect(sx, barY, segW, 4);
+                            if (s < idx) {
+                                rCtx.fillStyle = '#ffffff';
+                                rCtx.fillRect(sx, barY, segW, 4);
+                            } else if (s === idx) {
+                                rCtx.fillStyle = '#ffffff';
+                                rCtx.fillRect(sx, barY, segW * progress, 4);
+                            }
+                        }
+
+                        requestAnimationFrame(drawVideoFrame);
                     }
+                    requestAnimationFrame(drawVideoFrame);
+                });
+
+                recorder.stop();
+                await stoppedPromise;
+                if (wasMuted) audioEngine.setMuted(true);
+
+                if (!cancelVideoExport && chunks.length > 0) {
+                    const blob = new Blob(chunks, { type: mimeType || `video/${ext}` });
+                    const url = URL.createObjectURL(blob);
+                    const link = document.createElement('a');
+                    link.download = `${WRAPPED_DATA.userName}-SprintBot-Wrapped-${WRAPPED_DATA.year}.${ext}`;
+                    link.href = url;
+                    document.body.appendChild(link);
+                    link.click();
+                    document.body.removeChild(link);
+                    setTimeout(() => URL.revokeObjectURL(url), 15000);
+                    vidIcon.textContent = '✅';
+                    vidText.textContent = 'Video Saved!';
+                    setTimeout(() => { vidIcon.textContent = '🎬'; vidText.textContent = 'Save as Video'; }, 2600);
+                } else {
+                    vidIcon.textContent = '🎬';
+                    vidText.textContent = 'Save as Video';
                 }
             } catch (err) {
-                console.error('ZIP error:', err);
-                document.getElementById('downloadThisBtn').click();
+                if (err?.message !== 'CANCELLED') {
+                    console.error('Video export error:', err);
+                    alert('Could not export video in this browser. Try Fullscreen & Record Mode instead!');
+                }
+                vidIcon.textContent = '🎬';
+                vidText.textContent = 'Save as Video';
             } finally {
-                zipIcon.textContent = '📦'; zipText.textContent = orig;
+                isExportingVideo = false;
+                cancelVideoExport = false;
             }
         };
 
