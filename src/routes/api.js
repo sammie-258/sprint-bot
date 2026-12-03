@@ -158,7 +158,7 @@ router.get('/profile/:userId', async (req, res) => {
     } catch (e) { console.error(e); res.status(500).send("Error"); }
 });
 
-// Wrapped story page (1080x1920 interactive card with 10 themes)
+// Wrapped story page (universal animated 9:16 experience with sound, fullscreen & 1080x1920 PNG export)
 router.get('/wrapped/:userId', async (req, res) => {
     try {
         const { userId } = req.params;

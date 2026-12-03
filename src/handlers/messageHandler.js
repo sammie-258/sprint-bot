@@ -987,8 +987,8 @@ module.exports = async function(m, appState) {
                         txt += `• Badges Unlocked: ${badgeIcons} (${wrappedData.badgesCount})\n`;
                     }
 
-                    txt += `\n📲 *YOUR 9:16 WRAPPED STORY CARD:*\n${wrappedLink}\n\n`;
-                    txt += `_(Tap link to pick from 10 aesthetic themes, download your 9:16 Story card, or share directly to your WhatsApp Status!)_`;
+                    txt += `\n📲 *YOUR ANIMATED WRAPPED STORY:*\n${wrappedLink}\n\n`;
+                    txt += `_(Tap link to watch your animated ${yearLabel} Wrapped with sound, screen-record in fullscreen, or save & share still cards to WhatsApp Status!)_`;
 
                     return sock.sendMessage(chatId, { text: txt }, { quoted: msg });
                 }

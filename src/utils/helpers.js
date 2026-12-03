@@ -289,13 +289,17 @@ const calculateUserWrapped = async (userId, targetYear = null) => {
     const SprintRecord = require('../models/SprintRecord');
     const UserProfile = require('../models/UserProfile');
     const PersonalGoal = require('../models/PersonalGoal');
+    const GroupMeta = require('../models/GroupMeta');
+    const GroupChallenge = require('../models/GroupChallenge');
+    const WeeklyChallenge = require('../models/WeeklyChallenge');
 
     const year = targetYear && targetYear !== 'all' ? String(targetYear) : new Date().getFullYear().toString();
     const isAllTime = targetYear === 'all';
 
+    const baseId = userId.includes('@') ? userId.split('@')[0] : userId;
     const potentialJids = [
         userId,
-        userId.includes('@') ? userId.split('@')[0] : userId,
+        baseId,
         userId.includes('@') ? userId : userId + '@s.whatsapp.net',
         userId.includes('@') ? userId : userId + '@lid',
         userId.includes('@') ? userId : userId + '@c.us'
@@ -306,17 +310,19 @@ const calculateUserWrapped = async (userId, targetYear = null) => {
 
     // 1. Date filter
     const statsMatch = { userId: { $in: allUserIds } };
+    const globalStatsMatch = {};
     const sprintMatch = { 'participants.userId': { $in: allUserIds } };
 
     if (!isAllTime) {
         statsMatch.date = { $regex: `^${year}-` };
+        globalStatsMatch.date = { $regex: `^${year}-` };
         const startOfYear = new Date(`${year}-01-01T00:00:00.000Z`);
         const endOfYear   = new Date(`${year}-12-31T23:59:59.999Z`);
         sprintMatch.timestamp = { $gte: startOfYear, $lte: endOfYear };
     }
 
-    // 2. Fetch User Profile, DailyStats, Sprints & Goals
-    const [allDailyStats, userSprints, completedGoals] = await Promise.all([
+    // 2. Fetch DailyStats, Group Breakdown, Community Standing, Sprints, Goals & Challenges
+    const [allDailyStats, groupStatsRaw, communityTotals, userSprints, completedGoals, groupChallenges, weeklyChallenges] = await Promise.all([
         DailyStats.aggregate([
             { $match: statsMatch },
             { $group: {
@@ -326,13 +332,45 @@ const calculateUserWrapped = async (userId, targetYear = null) => {
             }},
             { $sort: { _id: 1 } }
         ]),
+        DailyStats.aggregate([
+            { $match: statsMatch },
+            { $group: {
+                _id: "$groupId",
+                words: { $sum: "$words" },
+                dates: { $addToSet: "$date" }
+            }},
+            { $sort: { words: -1 } }
+        ]),
+        DailyStats.aggregate([
+            { $match: globalStatsMatch },
+            { $group: {
+                _id: "$userId",
+                words: { $sum: "$words" }
+            }},
+            { $match: { words: { $gt: 0 } } },
+            { $sort: { words: -1 } }
+        ]),
         SprintRecord.find(sprintMatch).sort({ timestamp: -1 }),
-        PersonalGoal.find({ userId: { $in: allUserIds }, isActive: false, completedAt: { $ne: null } })
+        PersonalGoal.find({ userId: { $in: allUserIds }, isActive: false, completedAt: { $ne: null } }),
+        GroupChallenge.find({}).lean(),
+        WeeklyChallenge.find({}).lean()
     ]);
 
-    const userName = profile?.name || userId.split('@')[0];
+    const userName = profile?.name || baseId;
     const totalWords = allDailyStats.reduce((acc, d) => acc + (d.words || 0), 0);
     const activeDays = allDailyStats.filter(d => d.words > 0).length;
+    const avgWordsPerDay = activeDays > 0 ? Math.round(totalWords / activeDays) : 0;
+    const pagesWritten = Math.round(totalWords / 250);
+    const readingHours = (totalWords / 15000).toFixed(1);
+
+    // Community Standing & Percentile
+    const communityTotalWriters = Math.max(1, communityTotals.length);
+    let communityRank = communityTotals.findIndex(u => allUserIds.includes(u._id)) + 1;
+    if (communityRank <= 0) {
+        const higherCount = communityTotals.filter(u => u.words > totalWords).length;
+        communityRank = higherCount + 1;
+    }
+    const topPercentile = Math.max(1, Math.min(99, Math.ceil((communityRank / communityTotalWriters) * 100)));
 
     // Best single day
     let bestDay = { date: '—', words: 0 };
@@ -344,32 +382,55 @@ const calculateUserWrapped = async (userId, targetYear = null) => {
         };
     }
 
-    // Favorite Day of the Week & Time of Day Analysis
+    // Monthly Breakdown (Jan..Dec) + Day-of-Week + Time-of-Day Analysis
+    const monthNames = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+    const monthShort = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+    const monthlyWords = Array(12).fill(0);
+
     const dayCounts = { 0: 0, 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0 };
     const dayNames = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-    let nightWords = 0;   // 21:00 - 04:59
-    let morningWords = 0; // 05:00 - 11:59
+    let nightWords = 0;     // 21:00 - 04:59
+    let morningWords = 0;   // 05:00 - 11:59
     let afternoonWords = 0; // 12:00 - 20:59
     let weekendWords = 0;
 
     allDailyStats.forEach(d => {
-        const parts = d._id.split('-');
+        const parts = (d._id || '').split('-');
         if (parts.length === 3) {
-            const dt = new Date(Date.UTC(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10)));
+            const mIdx = parseInt(parts[1], 10) - 1;
+            if (mIdx >= 0 && mIdx < 12) {
+                monthlyWords[mIdx] += (d.words || 0);
+            }
+            const dt = new Date(Date.UTC(parseInt(parts[0], 10), mIdx, parseInt(parts[2], 10)));
             const dow = dt.getUTCDay();
-            dayCounts[dow] = (dayCounts[dow] || 0) + d.words;
+            dayCounts[dow] = (dayCounts[dow] || 0) + (d.words || 0);
             if (dow === 0 || dow === 6) {
-                weekendWords += d.words;
+                weekendWords += (d.words || 0);
             }
         }
 
         if (d.firstTimestamp) {
             const h = new Date(new Date(d.firstTimestamp).getTime() + 3600000).getUTCHours();
-            if (h >= 21 || h < 5) nightWords += d.words;
-            else if (h >= 5 && h < 12) morningWords += d.words;
-            else afternoonWords += d.words;
+            if (h >= 21 || h < 5) nightWords += (d.words || 0);
+            else if (h >= 5 && h < 12) morningWords += (d.words || 0);
+            else afternoonWords += (d.words || 0);
         }
     });
+
+    let bestMonthIdx = 0;
+    let bestMonthWords = -1;
+    for (let i = 0; i < 12; i++) {
+        if (monthlyWords[i] > bestMonthWords) {
+            bestMonthWords = monthlyWords[i];
+            bestMonthIdx = i;
+        }
+    }
+    const bestMonth = {
+        name: bestMonthWords > 0 ? monthNames[bestMonthIdx] : '—',
+        shortName: bestMonthWords > 0 ? monthShort[bestMonthIdx] : '—',
+        words: Math.max(0, bestMonthWords),
+        index: bestMonthIdx
+    };
 
     let topDow = 0;
     let maxDowWords = -1;
@@ -380,12 +441,40 @@ const calculateUserWrapped = async (userId, targetYear = null) => {
         }
     }
     const favoriteDay = maxDowWords > 0 ? dayNames[topDow] + 's' : 'Everyday';
+    // Mon..Sun ordered array for weekly bar chart
+    const weekdayWords = [dayCounts[1], dayCounts[2], dayCounts[3], dayCounts[4], dayCounts[5], dayCounts[6], dayCounts[0]];
 
-    // Sprint analytics
+    // Writing Groups (Top 5 GCs + Home Base GC)
+    const validGroupRows = groupStatsRaw.filter(g => g._id && (g.words || 0) > 0);
+    const groupIds = validGroupRows.map(g => g._id);
+    const groupMetas = groupIds.length > 0
+        ? await GroupMeta.find({ groupId: { $in: groupIds } }).lean()
+        : [];
+    const groupNameMap = new Map(groupMetas.map(m => [m.groupId, m.subject]));
+
+    const topGroups = validGroupRows.slice(0, 5).map((g, idx) => {
+        const subject = groupNameMap.get(g._id);
+        const fallbackName = g._id === 'private' || g._id === 'dm'
+            ? 'Direct Messages'
+            : `Writing Group #${idx + 1}`;
+        return {
+            groupId: g._id,
+            name: subject || fallbackName,
+            words: g.words || 0,
+            days: Array.isArray(g.dates) ? g.dates.length : 0,
+            pct: totalWords > 0 ? Math.round(((g.words || 0) / totalWords) * 100) : 0
+        };
+    });
+    const totalGroups = validGroupRows.length;
+    const topGroup = topGroups[0] || null;
+
+    // Sprint analytics (Wins, Podiums, Top 5 Sprint Squad)
     let totalSprintMinutes = 0;
     let totalSprintWords = 0;
     let peakSprintWpm = 0;
     let peakSprintWords = 0;
+    let sprintWins = 0;
+    let sprintPodiums = 0;
     const companionMap = new Map();
 
     userSprints.forEach(s => {
@@ -395,27 +484,62 @@ const calculateUserWrapped = async (userId, targetYear = null) => {
             totalSprintWords += (myP.words || 0);
             if ((myP.wpm || 0) > peakSprintWpm) peakSprintWpm = myP.wpm;
             if ((myP.words || 0) > peakSprintWords) peakSprintWords = myP.words;
+
+            if ((myP.words || 0) > 0) {
+                const ranked = [...s.participants].sort((a, b) => (b.words || 0) - (a.words || 0));
+                const myRankIdx = ranked.findIndex(p => allUserIds.includes(p.userId));
+                if (myRankIdx === 0) sprintWins++;
+                if (myRankIdx >= 0 && myRankIdx < 3) sprintPodiums++;
+            }
         }
         s.participants.forEach(p => {
             if (!allUserIds.includes(p.userId)) {
-                const companionName = p.name || p.userId.split('@')[0];
+                const companionName = p.name || (p.userId ? p.userId.split('@')[0] : 'Writer');
                 companionMap.set(companionName, (companionMap.get(companionName) || 0) + 1);
             }
         });
     });
 
-    let topCompanion = 'The Community';
-    let maxCompanionSprints = 0;
-    for (const [comp, cnt] of companionMap.entries()) {
-        if (cnt > maxCompanionSprints) {
-            maxCompanionSprints = cnt;
-            topCompanion = comp;
-        }
-    }
+    const topCompanions = [...companionMap.entries()]
+        .map(([name, sprints]) => ({ name, sprints }))
+        .sort((a, b) => b.sprints - a.sprints)
+        .slice(0, 5);
+
+    const topCompanion = topCompanions[0]?.name || 'The Community';
+    const maxCompanionSprints = topCompanions[0]?.sprints || 0;
 
     const avgWpm = userSprints.length > 0 && totalSprintMinutes > 0
         ? Math.round(totalSprintWords / totalSprintMinutes)
         : (profile?.bestSprintWpm || 0);
+
+    // Biggest Personal Goal Crushed
+    let biggestGoal = null;
+    if (completedGoals.length > 0) {
+        const sortedGoals = [...completedGoals].sort((a, b) => (b.target || 0) - (a.target || 0));
+        biggestGoal = {
+            name: sortedGoals[0].name || 'Writing Goal',
+            target: sortedGoals[0].target || 0
+        };
+    }
+
+    // Group & Weekly Challenge Contributions
+    let challengeWords = 0;
+    let challengesJoined = 0;
+    const allChallenges = [...groupChallenges, ...weeklyChallenges];
+    allChallenges.forEach(ch => {
+        const contribs = ch.contributors || {};
+        let matchedWords = 0;
+        for (const [k, v] of Object.entries(contribs)) {
+            const kBase = k.includes('@') ? k.split('@')[0] : k;
+            if (allUserIds.includes(k) || kBase === baseId) {
+                matchedWords += Number(v || 0);
+            }
+        }
+        if (matchedWords > 0) {
+            challengeWords += matchedWords;
+            challengesJoined++;
+        }
+    });
 
     // Novel equivalent
     const novelEquiv = (totalWords / 80000).toFixed(1);
@@ -430,6 +554,17 @@ const calculateUserWrapped = async (userId, targetYear = null) => {
         novelText = `0 chapters`;
     }
 
+    // Time of Day Percentages
+    const timedTotal = nightWords + morningWords + afternoonWords;
+    const morningPct = timedTotal > 0 ? Math.round((morningWords / timedTotal) * 100) : 33;
+    const afternoonPct = timedTotal > 0 ? Math.round((afternoonWords / timedTotal) * 100) : 34;
+    const nightPct = timedTotal > 0 ? Math.max(0, 100 - morningPct - afternoonPct) : 33;
+    const weekendPct = totalWords > 0 ? (weekendWords / totalWords) * 100 : 0;
+
+    let dominantTime = 'Afternoon Creator ☀️';
+    if (nightPct >= morningPct && nightPct >= afternoonPct) dominantTime = 'Night Owl 🦉';
+    else if (morningPct >= afternoonPct && morningPct >= nightPct) dominantTime = 'Early Bird 🌅';
+
     // Persona Calculation
     let persona = {
         title: "The Passionate Storyteller ✍️",
@@ -437,10 +572,6 @@ const calculateUserWrapped = async (userId, targetYear = null) => {
         tagline: "Every word you put down brings imagination into reality.",
         badge: "✍️"
     };
-
-    const nightPct = totalWords > 0 ? (nightWords / totalWords) * 100 : 0;
-    const morningPct = totalWords > 0 ? (morningWords / totalWords) * 100 : 0;
-    const weekendPct = totalWords > 0 ? (weekendWords / totalWords) * 100 : 0;
 
     if (totalWords >= 500000) {
         persona = {
@@ -507,11 +638,29 @@ const calculateUserWrapped = async (userId, targetYear = null) => {
         userName,
         year: isAllTime ? 'All-Time' : year,
         totalWords,
+        avgWordsPerDay,
+        pagesWritten,
+        readingHours,
         novelText,
         novelEquiv,
         activeDays,
         bestDay,
         favoriteDay,
+        weekdayWords,
+        monthlyWords,
+        bestMonth,
+        timeOfDay: {
+            morningPct,
+            afternoonPct,
+            nightPct,
+            dominantLabel: dominantTime
+        },
+        communityRank,
+        communityTotalWriters,
+        topPercentile,
+        totalGroups,
+        topGroup,
+        topGroups,
         persona,
         bestStreak: profile?.bestStreak || 0,
         currentStreak: profile?.currentStreak || 0,
@@ -521,11 +670,17 @@ const calculateUserWrapped = async (userId, targetYear = null) => {
         peakSprintWpm: Math.max(peakSprintWpm, profile?.bestSprintWpm || 0),
         peakSprintWords: Math.max(peakSprintWords, profile?.bestSprintWords || 0),
         avgWpm,
+        sprintWins,
+        sprintPodiums,
         topCompanion,
         topCompanionSprints: maxCompanionSprints,
+        topCompanions,
         badgesCount: resolvedBadges.length,
         badges: resolvedBadges,
-        goalsCrushed: completedGoals.length
+        goalsCrushed: completedGoals.length,
+        biggestGoal,
+        challengeWords,
+        challengesJoined
     };
 };
 
