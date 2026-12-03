@@ -933,15 +933,15 @@ module.exports = async function(m, appState) {
                     return sock.sendMessage(chatId, { text: txt }, { quoted: msg });
                 }
 
-                // ── !WRAPPED (Under Construction Notice) ────────────────────────────
-                if (command === "!wrapped") {
+                // ── !WRAPPED (Owner-only while in testing; public sees under-construction notice) ──
+                if (command === "!wrapped" && !isOwner) {
                     return sock.sendMessage(chatId, { 
-                        text: "🚧 *Sprint-Bot Wrapped is currently in development!* 🎁\nWe are fine-tuning the 9:16 templates and story cards. It will officially launch soon — stay tuned!" 
+                        text: "🚧 *Sprint-Bot Wrapped is currently in development!* 🎁\nWe are fine-tuning the animated Wrapped experience. It will officially launch soon — stay tuned!" 
                     }, { quoted: msg });
                 }
 
-                // ── !WRAPPEDDEV / !WRAPPEDTEST (Active Dev Testing Command) ──────────
-                if (command === "!wrappeddev" || command === "!wrappedtest") {
+                // ── !WRAPPED / !WRAPPEDDEV / !WRAPPEDTEST (Owner-only) ──────────────────────
+                if (isOwner && (command === "!wrapped" || command === "!wrappeddev" || command === "!wrappedtest")) {
                     const rawYearArg = args[1]?.toLowerCase();
                     const targetYear = rawYearArg === "all" ? "all" : (rawYearArg && /^\d{4}$/.test(rawYearArg) ? rawYearArg : null);
                     
