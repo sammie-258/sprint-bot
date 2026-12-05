@@ -104,7 +104,8 @@
             transition: opacity 0.35s ease;
         }
 
-        body.is-fullscreen.hud-clean .hud-controls {
+        body.is-fullscreen.hud-clean .hud-controls,
+        body.is-fullscreen.hud-clean .fab-dock {
             opacity: 0;
             pointer-events: none;
         }
@@ -183,6 +184,122 @@
 
         .hud-btn:hover { background: rgba(255,255,255,0.2); }
         .hud-btn:active { transform: scale(0.93); }
+
+        /* Floating 2-Button Action Dock (Fullscreen + Save Tray) */
+        .fab-dock {
+            position: absolute;
+            bottom: 14px;
+            right: 14px;
+            z-index: 34;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            transition: opacity 0.35s ease;
+        }
+
+        .fab-icon-btn {
+            width: 42px;
+            height: 42px;
+            border-radius: 999px;
+            border: 1.5px solid rgba(255,255,255,0.28);
+            background: rgba(10, 6, 22, 0.56);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            color: #ffffff;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            box-shadow: 0 8px 22px rgba(0,0,0,0.45);
+            transition: transform 0.16s ease, background 0.16s ease, border-color 0.16s ease;
+        }
+
+        .fab-icon-btn:hover {
+            background: rgba(255,255,255,0.2);
+            transform: translateY(-1px);
+        }
+        .fab-icon-btn:active { transform: scale(0.92); }
+        .fab-icon-btn.accent-fab {
+            background: rgba(190, 242, 100, 0.92);
+            border-color: rgba(255,255,255,0.6);
+            color: #090314;
+            box-shadow: 0 8px 24px rgba(190, 242, 100, 0.35);
+        }
+        .fab-icon-btn.accent-fab:hover { background: #d9f99d; }
+
+        /* Save Tray Backdrop & Popover */
+        .tray-backdrop {
+            position: absolute;
+            inset: 0;
+            z-index: 36;
+            background: rgba(4, 2, 10, 0.45);
+            backdrop-filter: blur(3px);
+            -webkit-backdrop-filter: blur(3px);
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.22s ease;
+        }
+        .tray-backdrop.open {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        .save-tray {
+            position: absolute;
+            bottom: 66px;
+            right: 14px;
+            width: 236px;
+            z-index: 38;
+            padding: 10px;
+            border-radius: 22px;
+            background: rgba(14, 10, 28, 0.92);
+            border: 1.5px solid rgba(255,255,255,0.22);
+            backdrop-filter: blur(18px);
+            -webkit-backdrop-filter: blur(18px);
+            box-shadow: 0 20px 50px rgba(0,0,0,0.65);
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            opacity: 0;
+            transform: translateY(14px) scale(0.94);
+            transform-origin: bottom right;
+            pointer-events: none;
+            transition: opacity 0.22s cubic-bezier(0.22, 1, 0.36, 1), transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+        .save-tray.open {
+            opacity: 1;
+            transform: translateY(0) scale(1);
+            pointer-events: auto;
+        }
+
+        .tray-item {
+            width: 100%;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 10px 12px;
+            border-radius: 14px;
+            border: 1px solid rgba(255,255,255,0.1);
+            background: rgba(255,255,255,0.07);
+            color: #ffffff;
+            text-align: left;
+            cursor: pointer;
+            transition: background 0.15s ease, transform 0.14s ease;
+        }
+        .tray-item:hover { background: rgba(255,255,255,0.15); }
+        .tray-item:active { transform: scale(0.97); }
+        .tray-item:disabled { opacity: 0.7; cursor: wait; }
+        .tray-item-icon {
+            width: 32px;
+            height: 32px;
+            border-radius: 10px;
+            background: rgba(255,255,255,0.12);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 16px;
+            flex-shrink: 0;
+        }
 
         /* Tap zones */
         .tap-layer {
@@ -965,9 +1082,58 @@
                 </section>
 
             </div>
+
+            <!-- Floating 2-Button Action Dock (Fullscreen + Save Tray) -->
+            <div class="fab-dock" id="fabDock">
+                <button class="fab-icon-btn" id="fullscreenBtn" title="Fullscreen & Record Mode (with Sound)" aria-label="Fullscreen">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="15 3 21 3 21 9"></polyline>
+                        <polyline points="9 21 3 21 3 15"></polyline>
+                        <line x1="21" y1="3" x2="14" y2="10"></line>
+                        <line x1="3" y1="21" x2="10" y2="14"></line>
+                    </svg>
+                </button>
+                <button class="fab-icon-btn accent-fab" id="saveTrayBtn" title="Save Slide, All Images, or Video" aria-label="Save Options">
+                    <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                        <polyline points="7 10 12 15 17 10"></polyline>
+                        <line x1="12" y1="15" x2="12" y2="3"></line>
+                    </svg>
+                </button>
+            </div>
+
+            <!-- Save Tray Backdrop & Menu -->
+            <div class="tray-backdrop" id="trayBackdrop"></div>
+            <div class="save-tray" id="saveTray" role="menu">
+                <div class="flex items-center justify-between px-1.5 pb-1">
+                    <span class="k-mono text-[10px] font-bold uppercase tracking-widest text-white/60">Save Wrapped</span>
+                    <button id="closeTrayBtn" class="text-xs font-bold text-white/60 hover:text-white bg-transparent border-0 cursor-pointer px-1">✕</button>
+                </div>
+                <button class="tray-item" id="downloadThisBtn">
+                    <span class="tray-item-icon">🖼️</span>
+                    <div class="min-w-0">
+                        <div class="text-xs font-extrabold text-white leading-tight">Save This Slide</div>
+                        <div class="text-[10px] text-white/60 mt-0.5">High-res 1080×1920 PNG</div>
+                    </div>
+                </button>
+                <button class="tray-item" id="downloadAllBtn">
+                    <span class="tray-item-icon" id="allIcon">📲</span>
+                    <div class="min-w-0">
+                        <div class="text-xs font-extrabold text-white leading-tight" id="allText">Save All 12 Images</div>
+                        <div class="text-[10px] text-white/60 mt-0.5">Downloads one by one</div>
+                    </div>
+                </button>
+                <button class="tray-item" id="downloadVideoBtn" style="background: linear-gradient(135deg, rgba(245,158,11,0.28), rgba(244,63,94,0.28)); border-color: rgba(251,113,133,0.4);">
+                    <span class="tray-item-icon" id="vidIcon">🎬</span>
+                    <div class="min-w-0">
+                        <div class="text-xs font-extrabold text-white leading-tight" id="vidText">Save as Video</div>
+                        <div class="text-[10px] text-rose-200/80 mt-0.5">Full 90s MP4 with sound</div>
+                    </div>
+                </button>
+            </div>
         </div>
 
-        <!-- Navigation Controls -->
+        <!-- Compact Slide Navigation Strip -->
         <div class="chrome-hide w-full flex items-center justify-between mt-3 px-1">
             <button id="prevBtn" class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 text-xs font-bold text-slate-200 border border-white/10 active:scale-95 transition cursor-pointer">
                 <span>◀</span> Prev
@@ -981,32 +1147,8 @@
             </button>
         </div>
 
-        <!-- Fullscreen Screen-Record CTA -->
-        <button id="fullscreenBtn" class="chrome-hide w-full flex items-center justify-center gap-2 py-3 px-4 rounded-2xl font-extrabold text-xs text-slate-950 bg-gradient-to-r from-lime-300 via-emerald-300 to-cyan-300 hover:brightness-105 active:scale-[0.98] transition shadow-lg shadow-lime-400/20 mt-3.5 cursor-pointer k-display tracking-wide">
-            <span>⛶</span> FULLSCREEN &amp; RECORD MODE (WITH SOUND)
-        </button>
-
-        <!-- Still Image & Video Download Actions -->
-        <div class="chrome-hide w-full grid grid-cols-2 gap-2.5 mt-2.5">
-            <button id="downloadThisBtn" class="flex items-center justify-center gap-1.5 py-3 px-3 rounded-xl font-extrabold text-xs text-white bg-white/10 hover:bg-white/15 border border-white/15 active:scale-95 transition cursor-pointer">
-                <span>🖼️</span> Save This Slide
-            </button>
-            <button id="downloadAllBtn" class="flex items-center justify-center gap-1.5 py-3 px-3 rounded-xl font-extrabold text-xs text-white bg-gradient-to-r from-violet-600 to-fuchsia-600 hover:from-violet-500 hover:to-fuchsia-500 active:scale-95 transition shadow-lg shadow-fuchsia-600/20 cursor-pointer">
-                <span id="allIcon">📲</span> <span id="allText">Save All 12 Images</span>
-            </button>
-        </div>
-
-        <div class="chrome-hide w-full grid grid-cols-2 gap-2.5 mt-2.5">
-            <button id="downloadVideoBtn" class="flex items-center justify-center gap-1.5 py-3 px-3 rounded-xl font-extrabold text-xs text-white bg-gradient-to-r from-amber-500 to-rose-500 hover:from-amber-400 hover:to-rose-400 active:scale-95 transition shadow-lg shadow-rose-500/20 cursor-pointer">
-                <span id="vidIcon">🎬</span> <span id="vidText">Save as Video</span>
-            </button>
-            <button id="shareBtn" class="flex items-center justify-center gap-1.5 py-3 px-3 rounded-xl font-extrabold text-xs text-slate-100 bg-slate-900/90 hover:bg-slate-800 border border-slate-700/80 active:scale-95 transition cursor-pointer">
-                <span>💬</span> Share to WhatsApp
-            </button>
-        </div>
-
-        <p class="chrome-hide text-[11px] text-slate-400 text-center mt-3 leading-relaxed">
-            Tap left/right to flip • Press &amp; hold to pause • Use Fullscreen to screen-record with audio!
+        <p class="chrome-hide text-[11px] text-slate-400 text-center mt-2.5 leading-relaxed">
+            Tap left/right to flip • Hold to pause • Use floating icons for Fullscreen or Save
         </p>
     </main>
 
@@ -1621,6 +1763,7 @@
         }, { passive: true });
 
         document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && isTrayOpen) { closeSaveTray(); return; }
             if (!hasStarted) return;
             if (e.key === 'ArrowRight') { setPaused(false); goToSlide(currentSlide + 1); }
             else if (e.key === 'ArrowLeft') { setPaused(false); goToSlide(currentSlide - 1); }
@@ -1663,7 +1806,12 @@
             if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {});
             else if (document.webkitFullscreenElement && document.webkitExitFullscreen) document.webkitExitFullscreen();
         }
-        document.getElementById('fullscreenBtn').onclick = enterFullscreenMode;
+        document.getElementById('fullscreenBtn').onclick = (e) => {
+            e.stopPropagation();
+            closeSaveTray();
+            if (document.body.classList.contains('is-fullscreen')) exitFullscreenMode();
+            else enterFullscreenMode();
+        };
         document.getElementById('exitFsBtn').onclick = (e) => { e.stopPropagation(); exitFullscreenMode(); };
         document.addEventListener('fullscreenchange', () => {
             if (!document.fullscreenElement && document.body.classList.contains('is-fullscreen')) {
@@ -1671,6 +1819,37 @@
                 document.getElementById('exitFsBtn').classList.add('hidden');
             }
         });
+
+        // Save Tray Controller
+        let isTrayOpen = false;
+        let wasPausedBeforeTray = false;
+        const saveTrayEl = document.getElementById('saveTray');
+        const trayBackdropEl = document.getElementById('trayBackdrop');
+
+        function openSaveTray() {
+            if (isTrayOpen) return;
+            isTrayOpen = true;
+            wasPausedBeforeTray = isPaused;
+            if (hasStarted) setPaused(true);
+            saveTrayEl.classList.add('open');
+            trayBackdropEl.classList.add('open');
+        }
+        function closeSaveTray() {
+            if (!isTrayOpen) return;
+            isTrayOpen = false;
+            saveTrayEl.classList.remove('open');
+            trayBackdropEl.classList.remove('open');
+            if (hasStarted && !wasPausedBeforeTray && !isExportingVideo) setPaused(false);
+        }
+
+        document.getElementById('saveTrayBtn').onclick = (e) => {
+            e.stopPropagation();
+            if (isTrayOpen) closeSaveTray();
+            else openSaveTray();
+        };
+        document.getElementById('closeTrayBtn').onclick = (e) => { e.stopPropagation(); closeSaveTray(); };
+        trayBackdropEl.onclick = (e) => { e.stopPropagation(); closeSaveTray(); };
+        saveTrayEl.onclick = (e) => e.stopPropagation();
 
         // ============================================================
         // 6. 1080x1920 STILL IMAGE RENDERER (ALL 12 SLIDES)
@@ -2052,6 +2231,7 @@
             link.download = `${WRAPPED_DATA.userName}-SprintBot-Wrapped-${WRAPPED_DATA.year}-${pad2(currentSlide + 1)}-${SLIDES[currentSlide].id}.png`;
             link.href = canvas.toDataURL('image/png', 1.0);
             link.click();
+            setTimeout(() => closeSaveTray(), 250);
         };
 
         // Download All 12 Slides One-by-One as Single PNG Images
@@ -2404,25 +2584,6 @@
                 isExportingVideo = false;
                 btn.disabled = false;
             }
-        };
-
-        document.getElementById('shareBtn').onclick = async () => {
-            const canvas = document.getElementById('exportCanvas');
-            await renderExportSlide(currentSlide, canvas);
-            const shareText = `Check out my ${WRAPPED_DATA.year} Writing Wrapped on Sprint-Bot! 🎁\n\nTotal Words: ${Number(WRAPPED_DATA.totalWords || 0).toLocaleString()} (${WRAPPED_DATA.novelText})\nTop Group: ${WRAPPED_DATA.topGroup?.name || 'Sprint-Bot'}\nPersona: ${WRAPPED_DATA.persona?.title || 'Writer'}\nLongest Streak: ${WRAPPED_DATA.bestStreak || 0} days 🔥\n\nWatch my animated Wrapped here: ${window.location.href}`;
-            if (navigator.share) {
-                try {
-                    const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
-                    const file = new File([blob], `wrapped-${WRAPPED_DATA.year}-${SLIDES[currentSlide].id}.png`, { type: 'image/png' });
-                    if (navigator.canShare && navigator.canShare({ files: [file] })) {
-                        await navigator.share({ title: `${WRAPPED_DATA.userName}'s Writing Wrapped`, text: shareText, files: [file] });
-                        return;
-                    }
-                    await navigator.share({ title: `${WRAPPED_DATA.userName}'s Writing Wrapped`, text: shareText, url: window.location.href });
-                    return;
-                } catch (e) { if (e && e.name === 'AbortError') return; }
-            }
-            window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(shareText)}`, '_blank');
         };
 
         // Initialize
