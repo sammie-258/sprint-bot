@@ -2226,16 +2226,16 @@
 
                 const W = 720, H = 1280; // Crisp 9:16 HD (divisible by 16 for H.264)
                 const fps = 24;
-                const secPerSlide = 3.5;
-                const fadeSec = 0.4;
-                const totalSec = SLIDES.length * secPerSlide; // 42s shareable MP4
+                const secPerSlide = 7.5;
+                const fadeSec = 0.5;
+                const totalSec = SLIDES.length * secPerSlide; // 90s shareable MP4 (matches 7.5s story pacing)
                 const totalFrames = Math.round(totalSec * fps);
 
                 // 2. Pick a universally supported H.264 profile (Level 4.0+ easily handles 720x1280)
                 const videoCodecs = ['avc1.420028', 'avc1.4d0028', 'avc1.640028', 'avc1.42001f', 'avc1.42E01E'];
                 let videoConfig = null;
                 for (const codec of videoCodecs) {
-                    const cfg = { codec, width: W, height: H, bitrate: 1_800_000, framerate: fps };
+                    const cfg = { codec, width: W, height: H, bitrate: 1_400_000, framerate: fps };
                     const res = await VideoEncoder.isConfigSupported(cfg).catch(() => ({ supported: false }));
                     if (res && res.supported) { videoConfig = cfg; break; }
                 }
