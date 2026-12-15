@@ -933,15 +933,21 @@ module.exports = async function(m, appState) {
                     return sock.sendMessage(chatId, { text: txt }, { quoted: msg });
                 }
 
-                // ── !WRAPPED (Owner-only while in testing; public sees under-construction notice) ──
-                if (command === "!wrapped" && !isOwner) {
+                // ── !WRAPPED (Auto-unlocks for all users at 00:00 WAT on Dec 16, 2026) ──────
+                const WRAPPED_UNLOCK_AT = new Date('2026-12-16T00:00:00+01:00').getTime();
+                const isWrappedLive = Date.now() >= WRAPPED_UNLOCK_AT;
+
+                if (command === "!wrapped" && !isWrappedLive && !isOwner) {
+                    const msLeft = Math.max(0, WRAPPED_UNLOCK_AT - Date.now());
+                    const hrsLeft = Math.floor(msLeft / 3600000);
+                    const minsLeft = Math.floor((msLeft % 3600000) / 60000);
                     return sock.sendMessage(chatId, { 
-                        text: "🚧 *Sprint-Bot Wrapped is currently in development!* 🎁\nWe are fine-tuning the animated Wrapped experience. It will officially launch soon — stay tuned!" 
+                        text: `⏳ *Sprint-Bot Wrapped 2026 unlocks at 00:00 (WAT) on Dec 16!* 🎁\nOnly *${hrsLeft}h ${minsLeft}m* to go — keep writing, every word you log still counts!` 
                     }, { quoted: msg });
                 }
 
-                // ── !WRAPPED / !WRAPPEDDEV / !WRAPPEDTEST (Owner-only) ──────────────────────
-                if (isOwner && (command === "!wrapped" || command === "!wrappeddev" || command === "!wrappedtest")) {
+                // ── !WRAPPED (Public once live; Owner always) + !WRAPPEDDEV / !WRAPPEDTEST (Owner-only) ──
+                if ((command === "!wrapped" && (isWrappedLive || isOwner)) || (isOwner && (command === "!wrappeddev" || command === "!wrappedtest"))) {
                     const rawYearArg = args[1]?.toLowerCase();
                     const targetYear = rawYearArg === "all" ? "all" : (rawYearArg && /^\d{4}$/.test(rawYearArg) ? rawYearArg : null);
                     
@@ -988,7 +994,7 @@ module.exports = async function(m, appState) {
                     }
 
                     txt += `\n📲 *YOUR ANIMATED WRAPPED STORY:*\n${wrappedLink}\n\n`;
-                    txt += `_(Tap link to watch your animated ${yearLabel} Wrapped with sound, screen-record in fullscreen, or save & share still cards to WhatsApp Status!)_`;
+                    txt += `_(Tap link to watch your 12-slide ${yearLabel} Wrapped with sound, view in fullscreen, or download as images / MP4 video!)_`;
 
                     return sock.sendMessage(chatId, { text: txt }, { quoted: msg });
                 }
