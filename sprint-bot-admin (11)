@@ -818,6 +818,11 @@
                                 <input type="datetime-local" id="sch-bc-time" class="w-full bg-black/30 border border-white/10 p-2.5 rounded-xl text-xs outline-none">
                             </div>
 
+                            <label class="flex items-center gap-2 text-xs font-bold text-slate-300 cursor-pointer select-none">
+                                <input type="checkbox" id="sch-bc-tag-all" class="w-4 h-4 rounded accent-purple-500">
+                                <span>Tag Everyone (@everyone)</span>
+                            </label>
+
                             <button onclick="createScheduledBroadcast()" class="px-6 py-2.5 bg-purple-600 hover:bg-purple-700 text-white font-bold rounded-xl text-xs transition shadow-lg shadow-purple-600/30">Schedule Message</button>
                         </div>
                     </div>
@@ -826,6 +831,47 @@
                     <div class="panel p-5">
                         <h3 class="text-sm font-bold mb-4 text-white">Upcoming Scheduled Broadcasts</h3>
                         <div id="sch-bc-list" class="space-y-3"></div>
+                    </div>
+
+                    <!-- Edit Scheduled Broadcast Modal -->
+                    <div id="edit-sch-bc-modal" class="hidden fixed inset-0 bg-black/75 backdrop-blur-sm z-50 flex items-center justify-center p-4" onclick="if(event.target===this) closeEditScheduledBroadcast()">
+                        <div class="panel w-full max-w-lg p-6 border border-purple-500/40 space-y-4 shadow-2xl">
+                            <div class="flex items-center justify-between">
+                                <h3 class="text-base font-bold text-white flex items-center gap-2">
+                                    <i class="fas fa-pen text-purple-400"></i> Edit Scheduled Message
+                                </h3>
+                                <button onclick="closeEditScheduledBroadcast()" class="text-slate-400 hover:text-white text-sm px-2 py-1 rounded-lg hover:bg-white/10 transition">✕</button>
+                            </div>
+
+                            <input type="hidden" id="edit-sch-bc-id">
+
+                            <div>
+                                <label class="block text-xs font-bold text-slate-400 uppercase mb-1">Target Destination</label>
+                                <select id="edit-sch-bc-target-group" class="w-full bg-black/40 border border-white/15 p-3 rounded-xl text-xs outline-none focus:border-purple-400 text-white font-medium">
+                                    <option value="all">📢 All Participating Groups (Worldwide Blast)</option>
+                                </select>
+                            </div>
+
+                            <div>
+                                <label class="block text-xs font-bold text-slate-400 uppercase mb-1">Message</label>
+                                <textarea id="edit-sch-bc-msg" rows="6" placeholder="Edit scheduled message..." class="w-full bg-black/40 border border-white/15 p-3.5 rounded-xl text-xs text-white outline-none focus:border-purple-400"></textarea>
+                            </div>
+
+                            <div>
+                                <label class="block text-xs font-bold text-slate-400 uppercase mb-1">Send Date & Time</label>
+                                <input type="datetime-local" id="edit-sch-bc-time" class="w-full bg-black/40 border border-white/15 p-2.5 rounded-xl text-xs text-white outline-none focus:border-purple-400">
+                            </div>
+
+                            <label class="flex items-center gap-2 text-xs font-bold text-slate-300 cursor-pointer select-none">
+                                <input type="checkbox" id="edit-sch-bc-tag-all" class="w-4 h-4 rounded accent-purple-500">
+                                <span>Tag Everyone (@everyone)</span>
+                            </label>
+
+                            <div class="flex items-center justify-end gap-2.5 pt-2">
+                                <button onclick="closeEditScheduledBroadcast()" class="px-4 py-2 bg-white/5 hover:bg-white/10 text-slate-300 font-bold rounded-xl text-xs transition">Cancel</button>
+                                <button id="edit-sch-bc-save-btn" onclick="saveEditedScheduledBroadcast()" class="px-5 py-2 bg-purple-600 hover:bg-purple-500 text-white font-bold rounded-xl text-xs transition shadow-lg shadow-purple-600/30">Save Changes</button>
+                            </div>
+                        </div>
                     </div>
 
                 </div>
@@ -1878,6 +1924,13 @@
                     schBcSel.innerHTML = groupOptions;
                     if (prev) schBcSel.value = prev;
                 }
+
+                const editSchBcSel = document.getElementById('edit-sch-bc-target-group');
+                if (editSchBcSel) {
+                    const prev = editSchBcSel.value;
+                    editSchBcSel.innerHTML = groupOptions;
+                    if (prev) editSchBcSel.value = prev;
+                }
             }
         }
 
@@ -1969,31 +2022,112 @@
             }
         }
 
+        let scheduledBroadcastsMap = {};
+
+        function toLocalDatetimeInputValue(dateLike) {
+            const d = new Date(dateLike);
+            if (isNaN(d.getTime())) return '';
+            const pad = n => String(n).padStart(2, '0');
+            return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+        }
+
+        function escapeAdminHtml(str) {
+            return String(str ?? '').replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+        }
+
         async function loadScheduledBroadcasts() {
             const items = await api('/api/admin/broadcasts/scheduled');
             const list = document.getElementById('sch-bc-list');
+            scheduledBroadcastsMap = {};
             if (!items || items.length === 0) {
                 list.innerHTML = `<div class="text-center py-6 text-slate-500 text-xs">No scheduled broadcasts.</div>`;
                 return;
             }
+            const groupSelect = document.getElementById('sch-bc-target-group');
             list.innerHTML = items.map(b => {
-                const targetText = (b.targetGroups && b.targetGroups.length > 0) ? '🎯 1 Selected Group' : '📢 All Groups';
+                scheduledBroadcastsMap[b._id] = b;
+                let targetText = '📢 All Groups';
+                if (b.targetGroups && b.targetGroups.length > 0) {
+                    const opt = groupSelect ? Array.from(groupSelect.options).find(o => o.value === b.targetGroups[0]) : null;
+                    targetText = b.targetGroups.length === 1 && opt ? opt.textContent : `🎯 ${b.targetGroups.length} Selected Group(s)`;
+                }
+                const tagBadge = b.tagAll ? ' • <span class="text-amber-400 font-bold">@everyone</span>' : '';
                 return `
-                <div class="flex items-center justify-between p-4 bg-white/5 rounded-xl border border-white/10">
-                    <div>
-                        <div class="font-bold text-sm text-white truncate max-w-xs">${b.message || 'Image Broadcast'}</div>
-                        <div class="text-xs text-slate-400">Send At: ${new Date(b.sendAt).toLocaleString()} • Target: <span class="text-indigo-400 font-medium">${targetText}</span></div>
+                <div class="flex items-center justify-between gap-3 p-4 bg-white/5 rounded-xl border border-white/10">
+                    <div class="min-w-0 flex-1">
+                        <div class="font-bold text-sm text-white truncate">${escapeAdminHtml(b.message || 'Image Broadcast')}</div>
+                        <div class="text-xs text-slate-400 mt-0.5">Send At: ${new Date(b.sendAt).toLocaleString()} • Target: <span class="text-indigo-400 font-medium">${escapeAdminHtml(targetText)}</span>${tagBadge}</div>
                     </div>
-                    <button onclick="cancelScheduledBroadcast('${b._id}')" class="px-3 py-1.5 bg-red-500/20 text-red-400 rounded-lg text-xs font-bold hover:bg-red-500/30 transition">Cancel</button>
+                    <div class="flex items-center gap-2 shrink-0">
+                        <button onclick="openEditScheduledBroadcast('${b._id}')" class="px-3 py-1.5 bg-purple-500/20 text-purple-300 rounded-lg text-xs font-bold hover:bg-purple-500/30 transition">
+                            <i class="fas fa-pen mr-1"></i>Edit
+                        </button>
+                        <button onclick="cancelScheduledBroadcast('${b._id}')" class="px-3 py-1.5 bg-red-500/20 text-red-400 rounded-lg text-xs font-bold hover:bg-red-500/30 transition">Cancel</button>
+                    </div>
                 </div>
             `;
             }).join('');
+        }
+
+        function openEditScheduledBroadcast(id) {
+            const b = scheduledBroadcastsMap[id];
+            if (!b) return showToast("Could not load scheduled broadcast", "error");
+            document.getElementById('edit-sch-bc-id').value = b._id;
+            document.getElementById('edit-sch-bc-msg').value = b.message || '';
+            document.getElementById('edit-sch-bc-time').value = toLocalDatetimeInputValue(b.sendAt);
+            document.getElementById('edit-sch-bc-tag-all').checked = !!b.tagAll;
+            const targetSel = document.getElementById('edit-sch-bc-target-group');
+            const targetVal = (b.targetGroups && b.targetGroups.length > 0) ? b.targetGroups[0] : 'all';
+            if (targetSel) {
+                const exists = Array.from(targetSel.options).some(o => o.value === targetVal);
+                targetSel.value = exists ? targetVal : 'all';
+            }
+            document.getElementById('edit-sch-bc-modal').classList.remove('hidden');
+        }
+
+        function closeEditScheduledBroadcast() {
+            document.getElementById('edit-sch-bc-modal').classList.add('hidden');
+        }
+
+        async function saveEditedScheduledBroadcast() {
+            const id = document.getElementById('edit-sch-bc-id').value;
+            const msg = document.getElementById('edit-sch-bc-msg').value.trim();
+            const sendAtRaw = document.getElementById('edit-sch-bc-time').value;
+            const target = document.getElementById('edit-sch-bc-target-group')?.value || 'all';
+            const tagAll = !!document.getElementById('edit-sch-bc-tag-all')?.checked;
+            const existing = scheduledBroadcastsMap[id];
+
+            if (!msg && !existing?.image) return showToast("Please enter a message", "error");
+            if (!sendAtRaw) return showToast("Please select send date & time", "error");
+
+            const btn = document.getElementById('edit-sch-bc-save-btn');
+            if (btn) { btn.disabled = true; btn.textContent = 'Saving...'; }
+
+            try {
+                const res = await api('/api/admin/broadcasts/update', {
+                    id,
+                    message: msg,
+                    sendAt: new Date(sendAtRaw).toISOString(),
+                    targetGroups: target !== 'all' ? [target] : [],
+                    tagAll
+                });
+                if (res?.success) {
+                    showToast("Scheduled message updated!");
+                    closeEditScheduledBroadcast();
+                    loadScheduledBroadcasts();
+                } else {
+                    showToast(res?.error || "Failed to update scheduled message", "error");
+                }
+            } finally {
+                if (btn) { btn.disabled = false; btn.textContent = 'Save Changes'; }
+            }
         }
 
         async function createScheduledBroadcast() {
             const msg = document.getElementById('sch-bc-msg').value.trim();
             const sendAt = document.getElementById('sch-bc-time').value;
             const target = document.getElementById('sch-bc-target-group')?.value || 'all';
+            const tagAll = !!document.getElementById('sch-bc-tag-all')?.checked;
 
             if (!msg && !bcImageBase64) return showToast("Please enter message or attach image", "error");
             if (!sendAt) return showToast("Please select send date & time", "error");
@@ -2001,8 +2135,9 @@
             const payload = {
                 message: msg,
                 image: bcImageBase64,
-                sendAt,
-                targetGroups: target !== 'all' ? [target] : null
+                sendAt: new Date(sendAt).toISOString(),
+                targetGroups: target !== 'all' ? [target] : [],
+                tagAll
             };
 
             const res = await api('/api/admin/broadcasts/schedule', payload);
@@ -2010,6 +2145,8 @@
                 showToast(target !== 'all' ? "Group message scheduled successfully!" : "Broadcast scheduled successfully!");
                 document.getElementById('sch-bc-msg').value = '';
                 document.getElementById('sch-bc-time').value = '';
+                const tagEl = document.getElementById('sch-bc-tag-all');
+                if (tagEl) tagEl.checked = false;
                 loadScheduledBroadcasts();
             } else {
                 showToast(res?.error || "Failed to schedule broadcast", "error");

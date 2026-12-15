@@ -1005,6 +1005,37 @@ router.post('/api/admin/broadcasts/schedule', requireAdmin, async (req, res) => 
     } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
+router.post('/api/admin/broadcasts/update', requireAdmin, async (req, res) => {
+    try {
+        const { id, message, image, sendAt, targetGroups, tagAll } = req.body;
+        if (!id) return res.status(400).json({ error: "Need broadcast id" });
+        const broadcast = await ScheduledBroadcast.findOne({ _id: id, sent: false });
+        if (!broadcast) return res.status(404).json({ error: "Scheduled broadcast not found or already sent" });
+
+        const nextMessage = message !== undefined ? String(message).trim() : broadcast.message;
+        const nextImage = image !== undefined ? image : broadcast.image;
+        if (!nextMessage && !nextImage) return res.status(400).json({ error: "Need message or image" });
+
+        if (sendAt !== undefined) {
+            const parsedDate = new Date(sendAt);
+            if (isNaN(parsedDate.getTime())) return res.status(400).json({ error: "Invalid sendAt date" });
+            broadcast.sendAt = parsedDate;
+        }
+        broadcast.message = nextMessage;
+        broadcast.image = nextImage;
+        if (targetGroups !== undefined) {
+            broadcast.targetGroups = Array.isArray(targetGroups) ? targetGroups : [];
+        }
+        if (tagAll !== undefined) {
+            broadcast.tagAll = !!tagAll;
+        }
+        broadcast.status = 'pending';
+        broadcast.retryCount = 0;
+        await broadcast.save();
+        res.json({ success: true, broadcast });
+    } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
 router.post('/api/admin/broadcasts/cancel', requireAdmin, async (req, res) => {
     try { await ScheduledBroadcast.findByIdAndDelete(req.body.id); res.json({ success: true }); }
     catch (e) { res.status(500).json({ error: e.message }); }
