@@ -4,6 +4,7 @@ const groupMetaSchema = new mongoose.Schema({
     groupId: String,
     subject: String,
     size: Number,
+    vibeEnabled: { type: Boolean, default: true },
     lastActive: { type: Date, default: Date.now }
 });
 

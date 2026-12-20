@@ -11,6 +11,7 @@ const SprintRecord   = require('../models/SprintRecord');
 const StreakFreeze   = require('../models/StreakFreeze');
 const ActiveSprint   = require('../models/ActiveSprint');
 const { getDurationString, getNextRank, getRank, getMaxFreezes, toSuperscript, BADGE_DEFS, getLagosDateString, getLagosMonthName, checkAndUpdateGoals, getActiveGoalsProgress, calculateUserWrapped } = require('../utils/helpers');
+const personality    = require('../utils/personality');
 
 const BASE_URL     = process.env.BASE_URL || 'https://sprint-bot-9bll.onrender.com';
 const TIMEZONE     = 'Africa/Lagos';
@@ -329,8 +330,33 @@ module.exports = async function(m, appState) {
 *!feedback [msg]* → Send a suggestion
 *!schedule 20 in 60* → Plan a sprint
 *!schedule pomo 25 5 4 in 30* → Plan a Pomodoro
-*!unschedule* → Cancel plans`
+*!unschedule* → Cancel plans
+*!vibe on/off* → Toggle bot personality`
                     }, { quoted: msg });
+                }
+
+                // ── !VIBE (Per-group personality toggle) ────────────────────────────
+                if (command === "!vibe") {
+                    const sub = args[1]?.toLowerCase();
+                    if (!sub || sub === "status") {
+                        const enabled = await personality.isVibeEnabled(chatId);
+                        return sock.sendMessage(chatId, {
+                            text: `🎭 *Group Bot Vibe:* *${enabled ? "ON (Sassy Coach 🔥)" : "OFF (Classic Clean)"}*\n\nUse \`!vibe on\` or \`!vibe off\` to switch anytime.`
+                        }, { quoted: msg });
+                    }
+                    if (sub === "on" || sub === "hype" || sub === "sassy" || sub === "enable") {
+                        await personality.setVibeEnabled(chatId, true);
+                        return sock.sendMessage(chatId, {
+                            text: `🎭 *Bot Vibe: ON!* 🔥\n_Oya, Sassy Writing Coach is back on duty—no dulling!_`
+                        }, { quoted: msg });
+                    }
+                    if (sub === "off" || sub === "classic" || sub === "chill" || sub === "disable") {
+                        await personality.setVibeEnabled(chatId, false);
+                        return sock.sendMessage(chatId, {
+                            text: `🎭 *Bot Vibe: OFF (Classic Mode).*\nReplies in this group will stay clean and minimal.`
+                        }, { quoted: msg });
+                    }
+                    return sock.sendMessage(chatId, { text: "❌ Use: `!vibe on`, `!vibe off`, or `!vibe status`" }, { quoted: msg });
                 }
 
                 // ── !LOG ────────────────────────────────────────────────────────────
@@ -378,6 +404,8 @@ module.exports = async function(m, appState) {
                         const wr = await updateWeeklyChallenge(chatId, senderId, senderName, count);
 
                         let responseText = `✅ Logged *${count.toLocaleString()}* words.\n📈 Streak: ${streakIcon} days`;
+                        const logRemark = await personality.getLogRemark(chatId, { words: count, streak: profile.currentStreak || 0 });
+                        if (logRemark) responseText += `\n\n💬 _${logRemark}_`;
                         if (rankUp && !isNovelGod) responseText += `\n\n🎓 *RANK UP!* You are now *${rankUp}*!`;
                         if (goalResult?.logMessages?.length) {
                             responseText += `\n\n` + goalResult.logMessages.join('\n');
@@ -510,7 +538,7 @@ module.exports = async function(m, appState) {
                 const startDuelSession = async ({ chatId, challenger, opponent, challengerName, opponentName, duration, isFish = false }) => {
                     const endsAt = Date.now() + duration * 60000;
                     activeDuels[chatId] = {
-                        challenger, opponent, duration, endsAt,
+                        challenger, opponent, duration, startedAt: Date.now(), endsAt,
                         words: { [challenger]: 0, [opponent]: 0 },
                         challengerName, opponentName,
                         isGracePeriod: false,
@@ -518,14 +546,18 @@ module.exports = async function(m, appState) {
                     };
 
                     if (isFish) {
+                        const biteRemark = await personality.getFishBiteRemark(chatId);
+                        const biteFooter = biteRemark ? `💬 _${biteRemark}_` : `May the swiftest pen triumph! 🚀`;
                         await sock.sendMessage(chatId, {
-                            text: `🐟 *THE FISH BIT THE HOOK!* 🎣\n━━━━━━━━━━━━━━━━\n⚔️ *FISHING DUEL COMMENCED!*\n\n🎣 Caster: @${challenger.split('@')[0]}\n🐟 Catch: @${opponent.split('@')[0]}\n⏱️ Duration: *${duration} minutes*\n\n📝 Both of you grab your pens and write! Use *!wc [number]* to log words.\n🎯 *150+ words* needed to claim a Fish Scale 🪙!\n\nMay the swiftest pen triumph! 🚀`,
+                            text: `🐟 *THE FISH BIT THE HOOK!* 🎣\n━━━━━━━━━━━━━━━━\n⚔️ *FISHING DUEL COMMENCED!*\n\n🎣 Caster: @${challenger.split('@')[0]}\n🐟 Catch: @${opponent.split('@')[0]}\n⏱️ Duration: *${duration} minutes*\n\n📝 Both of you grab your pens and write! Use *!wc [number]* to log words.\n🎯 *150+ words* needed to claim a Fish Scale 🪙!\n\n${biteFooter}`,
                             mentions: [challenger, opponent]
                         });
                         pushActivity('duel', `Fishing duel started: ${challengerName} vs ${opponentName}`, '🎣');
                     } else {
+                        const duelRemark = await personality.getDuelStartRemark(chatId, { duration });
+                        const duelFooter = duelRemark ? `💬 _${duelRemark}_` : `May the best writer win! 📝`;
                         await sock.sendMessage(chatId, {
-                            text: `⚔️ *WORD DUEL!* ⚔️\n━━━━━━━━━━━━━━━━\n🔴 @${challenger.split('@')[0]} vs 🔵 @${opponent.split('@')[0]}\n⏱️ Duration: *${duration} minutes*\n\nUse *!wc [number]* to log words!\nMay the best writer win! 📝`,
+                            text: `⚔️ *WORD DUEL!* ⚔️\n━━━━━━━━━━━━━━━━\n🔴 @${challenger.split('@')[0]} vs 🔵 @${opponent.split('@')[0]}\n⏱️ Duration: *${duration} minutes*\n\nUse *!wc [number]* to log words!\n${duelFooter}`,
                             mentions: [challenger, opponent]
                         });
                         pushActivity('duel', `Duel started by @${challengerName}`, '⚔️');
@@ -589,11 +621,12 @@ module.exports = async function(m, appState) {
                                 } catch (e) {}
                             }
                         } else {
+                            const duelResRemark = await personality.getDuelResultRemark(chatId, { isTie: draw, margin: winWords - loseWords });
                             txt += `⚔️ *DUEL OVER!* ⚔️\n━━━━━━━━━━━━━━━━\n`;
                             if (draw) {
-                                txt += `🤝 *IT'S A DRAW!*\nBoth: *${cW.toLocaleString()} words*\n\nHonour among wordsmiths! 🙏`;
+                                txt += `🤝 *IT'S A DRAW!*\nBoth: *${cW.toLocaleString()} words*\n\n${duelResRemark ? `💬 _${duelResRemark}_` : 'Honour among wordsmiths! 🙏'}`;
                             } else {
-                                txt += `🏆 *WINNER:* @${winnerId.split('@')[0]} — *${winWords.toLocaleString()} words*\n💀 *LOSER:* @${loserId.split('@')[0]} — ${loseWords.toLocaleString()} words\n\nBetter luck next time! 😤`;
+                                txt += `🏆 *WINNER:* @${winnerId.split('@')[0]} — *${winWords.toLocaleString()} words*\n💀 *LOSER:* @${loserId.split('@')[0]} — ${loseWords.toLocaleString()} words\n\n${duelResRemark ? `💬 _${duelResRemark}_` : 'Better luck next time! 😤'}`;
                                 try {
                                     const winProf = await UserProfile.findOne({ userId: winnerId });
                                     if (winProf) await awardBadge(winProf, 'duel_win', chatId);
@@ -773,8 +806,10 @@ module.exports = async function(m, appState) {
                         };
                     }
 
+                    const castRemark = await personality.getFishCastRemark(chatId);
+                    const castLine = castRemark ? `\n\n💬 _${castRemark}_` : '';
                     return sock.sendMessage(chatId, {
-                        text: `🎣 *FISHING LINE CAST!* 🎣\n━━━━━━━━━━━━━━━━\n🎣 @${senderId.split('@')[0]} cast a line into the deep waters and *HOOKED* @${targetId.split('@')[0]}!\n\nWill @${targetId.split('@')[0]} take the bait?\n👉 Type *!bite* within *3 minutes* to start a *${duration}-minute Fishing Duel*!\n\n🏆 *Reward:* Write *150+ words* to reel in *1 Fish Scale* 🪙!\nCollect *3 Fish Scales* to forge *1 Streak Freeze* 🛡️!\n\n⏱️ You have *3 minutes* to bite! 🐟`,
+                        text: `🎣 *FISHING LINE CAST!* 🎣\n━━━━━━━━━━━━━━━━\n🎣 @${senderId.split('@')[0]} cast a line into the deep waters and *HOOKED* @${targetId.split('@')[0]}!\n\nWill @${targetId.split('@')[0]} take the bait?\n👉 Type *!bite* within *3 minutes* to start a *${duration}-minute Fishing Duel*!\n\n🏆 *Reward:* Write *150+ words* to reel in *1 Fish Scale* 🪙!\nCollect *3 Fish Scales* to forge *1 Streak Freeze* 🛡️!\n\n⏱️ You have *3 minutes* to bite! 🐟${castLine}`,
                         mentions: [senderId, targetId]
                     });
                 }
@@ -1346,7 +1381,9 @@ module.exports = async function(m, appState) {
                     if (activeSprints[chatId]) return sock.sendMessage(chatId, { text: "⚠️ Sprint already running!" }, { quoted: msg });
                     if (activePomodoros[chatId]) return sock.sendMessage(chatId, { text: "⚠️ Pomodoro already active!" }, { quoted: msg });
                     activePomodoros[chatId] = { sprintTime, breakTime, roundsLeft: rounds, totalRounds: rounds, lastParticipants: [] };
-                    await sock.sendMessage(chatId, { text: `🍅 *POMODORO STARTED!*\n\n🔄 Rounds: ${rounds}\n🏃 Sprint: ${sprintTime}m\n☕ Break: ${breakTime}m\n\n*Round 1/${rounds} starting NOW!*` }, { quoted: msg });
+                    const pomoRemark = await personality.getPomoStartRemark(chatId, { rounds });
+                    const pomoLine = pomoRemark ? `\n\n💬 _${pomoRemark}_` : '';
+                    await sock.sendMessage(chatId, { text: `🍅 *POMODORO STARTED!*\n\n🔄 Rounds: ${rounds}\n🏃 Sprint: ${sprintTime}m\n☕ Break: ${breakTime}m\n\n*Round 1/${rounds} starting NOW!*${pomoLine}` }, { quoted: msg });
                     await startSprintSession(chatId, sprintTime);
                 }
 
@@ -1467,6 +1504,13 @@ module.exports = async function(m, appState) {
                     }
 
                     pendingCancels.delete(chatId);
+                    let isEarlyCancel = false;
+                    const activeTimed = activeSprints[chatId] || activeDuels[chatId];
+                    if (activeTimed && activeTimed.duration && activeTimed.endsAt) {
+                        const totalMs = activeTimed.duration * 60000;
+                        const elapsedMs = totalMs - Math.max(0, activeTimed.endsAt - Date.now());
+                        isEarlyCancel = (elapsedMs / totalMs) < 0.25;
+                    }
                     let txt = "";
                     if (pendingFish && pendingFish[chatId]) {
                         if (pendingFish[chatId].timeout) clearTimeout(pendingFish[chatId].timeout);
@@ -1494,6 +1538,8 @@ module.exports = async function(m, appState) {
                         delete activeDuels[chatId];
                         txt += duel.isFish ? "🎣 Fishing duel cancelled.\n" : "🚫 Duel cancelled.\n";
                     }
+                    const cancelRemark = await personality.getCancelRemark(chatId, { isEarly: isEarlyCancel });
+                    if (cancelRemark) txt += `\n💬 _${cancelRemark}_`;
                     await sock.sendMessage(chatId, { text: txt.trim() }, { quoted: msg });
                 }
 

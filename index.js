@@ -17,6 +17,7 @@ require("dotenv").config();
 //   HELPER FUNCTIONS
 // =======================
 const { toSuperscript, getRank, getNextRank, getMaxFreezes, getDurationString, getLagosDateString, getLagosMonthName, BADGE_DEFS, checkAndUpdateGoals } = require('./src/utils/helpers');
+const personality = require('./src/utils/personality');
 
 // =======================
 //   CONFIG & SERVER SETUP
@@ -389,7 +390,11 @@ mongoose.connect(MONGO_URI).then(async () => {
         if (duration > 5) {
             warningTimer = setTimeout(async () => {
                 if (activeSprints[chatId]) { // Only send if sprint is still active
-                    try { await sock.sendMessage(chatId, { text: `⏰ *5 MINUTES LEFT!*\n\nWrap up your thoughts — the sprint ends soon!\nGet ready to submit with *!wc [number]* 🖊️` }); } catch (e) {}
+                    try {
+                        const warnRemark = await personality.getSprintWarningRemark(chatId);
+                        const warnLine = warnRemark ? `\n\n💬 _${warnRemark}_` : '';
+                        await sock.sendMessage(chatId, { text: `⏰ *5 MINUTES LEFT!*\n\nWrap up your thoughts — the sprint ends soon!\nGet ready to submit with *!wc [number]* 🖊️${warnLine}` });
+                    } catch (e) {}
                 }
             }, (duration - 5) * 60000);
         }
@@ -400,9 +405,11 @@ mongoose.connect(MONGO_URI).then(async () => {
             }
         }, duration * 60000);
 
-        activeSprints[chatId] = { duration, endsAt: endTime, participants: {}, warningTimer, endTimer };
+        activeSprints[chatId] = { duration, startedAt: Date.now(), endsAt: endTime, participants: {}, warningTimer, endTimer };
         await ActiveSprint.create({ groupId: chatId, duration, endsAt: endTime, participants: {} });
-        await sock.sendMessage(chatId, { text: `🏃 *Writing Sprint Started!*\nDuration: *${duration} minutes*\n\nUse *!wc <number>* to log words.` });
+        const startRemark = await personality.getSprintStartRemark(chatId, { duration });
+        const startLine = startRemark ? `\n\n💬 _${startRemark}_` : '';
+        await sock.sendMessage(chatId, { text: `🏃 *Writing Sprint Started!*\nDuration: *${duration} minutes*\n\nUse *!wc <number>* to log words.${startLine}` });
         
         pushActivity('sprint', `Sprint started in ${groupCache[chatId]?.subject || chatId}`, '🏃');
         return true;
@@ -423,7 +430,9 @@ mongoose.connect(MONGO_URI).then(async () => {
         await ActiveSprint.deleteOne({ groupId: chatId });
 
         if (l.length === 0) {
-            await sock.sendMessage(chatId, { text: `🏃 *Sprint Finished*\n\nNo words logged. Type \`!sprint 15\` to try again!` });
+            const emptyRemark = await personality.getSprintEndRemark(chatId, { participantCount: 0, totalWords: 0 });
+            const emptyLine = emptyRemark ? `\n\n💬 _${emptyRemark}_` : `\n\nNo words logged. Type \`!sprint 15\` to try again!`;
+            await sock.sendMessage(chatId, { text: `🏃 *Sprint Finished*${emptyLine}` });
             return { participants: [] };
         }
 
@@ -491,7 +500,9 @@ mongoose.connect(MONGO_URI).then(async () => {
         }
 
         await SprintRecord.create({ groupId: chatId, duration: s.duration, participants: sprintParticipants });
-        txt += `\nGreat work! Type \`!sprint 15\` to go again!`;
+        const totalSprintWords = l.reduce((sum, p) => sum + (p.words || 0), 0);
+        const endRemark = await personality.getSprintEndRemark(chatId, { participantCount: l.length, totalWords: totalSprintWords });
+        txt += endRemark ? `\n💬 _${endRemark}_\nType \`!sprint 15\` to go again!` : `\nGreat work! Type \`!sprint 15\` to go again!`;
         await sock.sendMessage(chatId, { text: txt, mentions });
         pushActivity('sprint', `Sprint finished in ${groupCache[chatId]?.subject || chatId}`, '🏁');
         return { participants: l };
