@@ -86,6 +86,39 @@ const checkRateLimit = (userId) => {
     rateLimiter.set(userId, times);
     return true;
 };
+const clearRateLimit = (userId) => {
+    if (!userId) return;
+    rateLimiter.delete(userId);
+    const base = String(userId).split('@')[0];
+    for (const k of rateLimiter.keys()) {
+        if (k.startsWith(base)) rateLimiter.delete(k);
+    }
+};
+
+// Lightweight TTL CacheStore for Baileys (msgRetryCounterCache & signalKeyCache)
+function createSimpleCache(ttlMs = 300000, maxEntries = 2000) {
+    const store = new Map();
+    return {
+        get(key) {
+            const entry = store.get(key);
+            if (!entry) return undefined;
+            if (Date.now() > entry.exp) { store.delete(key); return undefined; }
+            return entry.val;
+        },
+        set(key, val) {
+            if (store.size >= maxEntries) {
+                const firstKey = store.keys().next().value;
+                if (firstKey !== undefined) store.delete(firstKey);
+            }
+            store.set(key, { val, exp: Date.now() + ttlMs });
+        },
+        del(key) { store.delete(key); },
+        flushAll() { store.clear(); }
+    };
+}
+const msgRetryCounterCache = createSimpleCache(600000, 3000);
+const signalKeyCache = createSimpleCache(300000, 3000);
+let resetPeerSignalKeys = null;
 
 // Periodically clean up stale rateLimiter entries every 10 minutes
 setInterval(() => {
@@ -560,8 +593,13 @@ mongoose.connect(MONGO_URI).then(async () => {
                 }
             }
 
-            const { state, saveCreds, clearSession } = await useMongoDBAuthState(authCollection, sessionId);
+            const { state, saveCreds, clearSession, resetPeerKeys } = await useMongoDBAuthState(authCollection, sessionId);
             clearAuthSession = clearSession;
+            resetPeerSignalKeys = async (userIdOrJid, groupId = null) => {
+                const count = await resetPeerKeys(userIdOrJid, groupId);
+                signalKeyCache.flushAll();
+                return count;
+            };
 
             const { version, source } = await resolveWhatsAppVersion();
             console.log(`📡 Using WhatsApp Web version: ${version.join('.')} (${source})`);
@@ -570,10 +608,11 @@ mongoose.connect(MONGO_URI).then(async () => {
                 version,
                 auth: {
                     creds: state.creds,
-                    keys: makeCacheableSignalKeyStore(state.keys, pinoLogger)
+                    keys: makeCacheableSignalKeyStore(state.keys, pinoLogger, signalKeyCache)
                 },
                 logger: pinoLogger,
                 browser: Browsers.ubuntu('Chrome'),
+                msgRetryCounterCache,
                 msgRetryCounterMax: 5,
                 defaultQueryTimeoutMs: 60000,
                 shouldIgnoreJid: jid => !jid || jid === 'status@broadcast' || jid.includes('broadcast'),
@@ -662,7 +701,8 @@ mongoose.connect(MONGO_URI).then(async () => {
                 get activeDuels() { return activeDuels; },
                 get pendingFish() { return pendingFish; },
                 get fishCooldowns() { return fishCooldowns; },
-                checkRateLimit, getTodayDateGMT1, awardBadge, checkAndAwardBadges,
+                checkRateLimit, clearRateLimit, resetPeerSignalKeys,
+                getTodayDateGMT1, awardBadge, checkAndAwardBadges,
                 updateStreak, updateChallenge, updateWeeklyChallenge,
                 startSprintSession, finishSprint, pushActivity
             });

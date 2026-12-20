@@ -32,19 +32,63 @@ const MONTH_MAP = {
 };
 
 const processedMessages = new Set();
+const decryptFailures = new Map();
+
+function unwrapMessageContent(message) {
+    let cur = message;
+    for (let depth = 0; depth < 6 && cur; depth++) {
+        if (cur.ephemeralMessage?.message) cur = cur.ephemeralMessage.message;
+        else if (cur.viewOnceMessage?.message) cur = cur.viewOnceMessage.message;
+        else if (cur.viewOnceMessageV2?.message) cur = cur.viewOnceMessageV2.message;
+        else if (cur.viewOnceMessageV2Extension?.message) cur = cur.viewOnceMessageV2Extension.message;
+        else if (cur.documentWithCaptionMessage?.message) cur = cur.documentWithCaptionMessage.message;
+        else if (cur.deviceSentMessage?.message) cur = cur.deviceSentMessage.message;
+        else if (cur.editedMessage?.message?.protocolMessage?.editedMessage) cur = cur.editedMessage.message.protocolMessage.editedMessage;
+        else if (cur.protocolMessage?.editedMessage) cur = cur.protocolMessage.editedMessage;
+        else break;
+    }
+    return cur || {};
+}
 
 module.exports = async function(m, appState) {
     const { 
         sock, isConnected, groupCache, maintenanceMode, activeSprints, activePomodoros, activeDuels,
         pendingFish, fishCooldowns,
-        checkRateLimit, getTodayDateGMT1, awardBadge, checkAndAwardBadges, updateStreak,
+        checkRateLimit, clearRateLimit, resetPeerSignalKeys, getTodayDateGMT1, awardBadge, checkAndAwardBadges, updateStreak,
         updateChallenge, updateWeeklyChallenge, startSprintSession, finishSprint, pushActivity
     } = appState;
 
+    if (!m.messages || !m.messages.length) return;
+
+    for (const msg of m.messages) {
+        await handleSingleMessage(msg);
+    }
+
+    async function handleSingleMessage(msg) {
             try {
-                if (!m.messages || !m.messages.length) return;
-                const msg = m.messages[0];
-                if (!msg || !msg.message || msg.key.fromMe) return;
+                if (!msg || !msg.key || msg.key.fromMe) return;
+
+                const chatId   = msg.key.remoteJid;
+                if (!chatId) return;
+                const isGroup  = chatId.endsWith('@g.us');
+                const senderId = msg.key.participant || msg.key.remoteJid;
+
+                // Detect Signal decryption failures (CIPHERTEXT stub = 2) and auto-heal stale peer keys
+                if (!msg.message) {
+                    if (isGroup && msg.messageStubType === 2 && senderId) {
+                        const now = Date.now();
+                        const recent = (decryptFailures.get(senderId) || []).filter(t => now - t < 300000);
+                        recent.push(now);
+                        decryptFailures.set(senderId, recent);
+                        console.warn(`⚠️ Decryption failed (CIPHERTEXT #${recent.length}) from ${senderId} in ${chatId}`);
+                        if (recent.length >= 2 && typeof resetPeerSignalKeys === 'function') {
+                            decryptFailures.delete(senderId);
+                            const cleared = await resetPeerSignalKeys(senderId, chatId).catch(() => 0);
+                            console.log(`🔧 Auto-reset ${cleared} stale Signal key(s) for ${senderId} in ${chatId}`);
+                        }
+                    }
+                    return;
+                }
 
                 // 1. Deduplicate by message ID
                 const msgId = msg.key.id;
@@ -68,35 +112,11 @@ module.exports = async function(m, appState) {
                     return;
                 }
 
-                const chatId   = msg.key.remoteJid;
-                const isGroup  = chatId.endsWith('@g.us');
-                const senderId = msg.key.participant || msg.key.remoteJid;
-
                 // Silently ignore ALL private/DM messages — bot never responds to DMs
                 if (!isGroup) return;
 
-                const ban = await Blacklist.findOne({ userId: senderId });
-                if (ban) {
-                    if (ban.expiresAt && new Date(ban.expiresAt) <= new Date()) {
-                        await Blacklist.deleteOne({ _id: ban._id }).catch(() => {});
-                    } else {
-                        return;
-                    }
-                }
-
-                const senderProfile = await UserProfile.findOne({ userId: senderId });
-                if (senderProfile && senderProfile.isArchived) return;
-
-                // Rate limit
-                if (!checkRateLimit(senderId)) return;
-
-                const isOwner = senderId.includes(OWNER_NUMBER);
-
-                // Unwrap ephemeral/viewOnce/interactive message wrappers
-                const rawMsg = msg.message.ephemeralMessage?.message 
-                    || msg.message.viewOnceMessage?.message 
-                    || msg.message.documentWithCaptionMessage?.message
-                    || msg.message;
+                // 3. Recursively unwrap ephemeral/viewOnce/deviceSent/edited wrappers BEFORE DB or rate-limit checks
+                const rawMsg = unwrapMessageContent(msg.message);
                 let body = rawMsg.conversation 
                     || rawMsg.extendedTextMessage?.text 
                     || rawMsg.imageMessage?.caption 
@@ -115,7 +135,33 @@ module.exports = async function(m, appState) {
                     } catch (e) {}
                 }
 
+                body = String(body || '').trim();
                 if (!body || !body.startsWith("!")) return;
+
+                // 4. Only check Blacklist, Archive, and Rate Limit for actual "!" commands
+                const ban = await Blacklist.findOne({ userId: senderId });
+                if (ban) {
+                    if (ban.expiresAt && new Date(ban.expiresAt) <= new Date()) {
+                        await Blacklist.deleteOne({ _id: ban._id }).catch(() => {});
+                    } else {
+                        console.log(`🚫 Ignored command from blacklisted user ${senderId}`);
+                        return;
+                    }
+                }
+
+                const senderProfile = await UserProfile.findOne({ userId: senderId });
+                if (senderProfile && senderProfile.isArchived) {
+                    console.log(`📦 Ignored command from archived user ${senderId}`);
+                    return;
+                }
+
+                const isOwner = senderId.includes(OWNER_NUMBER);
+
+                // Rate limit (actual commands only — never burns quota on normal group chat!)
+                if (!isOwner && !checkRateLimit(senderId)) {
+                    console.log(`⏱️ Rate-limited command from ${senderId}: ${body.split(/\s+/)[0]}`);
+                    return;
+                }
 
                 if (maintenanceMode && !isOwner) {
                     await sock.sendMessage(chatId, { text: "⚠️ Bot is in Maintenance Mode. Check back soon!" }, { quoted: msg });
@@ -144,6 +190,24 @@ module.exports = async function(m, appState) {
                         const timeDiff = msgTime ? Math.max(0, Date.now() - Number(msgTime) * 1000) : 0;
                         return sock.sendMessage(chatId, { 
                             text: `🏓 *PONG!*\n\n⚡ Latency: *${timeDiff} ms*\n🟢 WhatsApp: *Connected*\n⚙️ Maintenance: *${maintenanceMode ? "ENABLED ⚠️" : "DISABLED ✅"}*` 
+                        }, { quoted: msg });
+                    }
+                    if (command === "!fixuser" || command === "!resetsession") {
+                        const mentioned = msg.message.extendedTextMessage?.contextInfo?.mentionedJid
+                            || rawMsg.extendedTextMessage?.contextInfo?.mentionedJid;
+                        const targetJid = mentioned?.[0] || getTargetId(1);
+                        if (!targetJid) {
+                            return sock.sendMessage(chatId, { text: "❌ Tag the stuck user: `!fixuser @user`" }, { quoted: msg });
+                        }
+                        let cleared = 0;
+                        if (typeof resetPeerSignalKeys === 'function') {
+                            cleared = await resetPeerSignalKeys(targetJid, chatId).catch(() => 0);
+                        }
+                        if (typeof clearRateLimit === 'function') clearRateLimit(targetJid);
+                        decryptFailures.delete(targetJid);
+                        return sock.sendMessage(chatId, {
+                            text: `🔧 *Session Reset Complete!*\n\nCleared *${cleared}* stale Signal key(s) & rate-limit state for @${targetJid.split('@')[0]}.\nAsk them to send their command again now!`,
+                            mentions: [targetJid]
                         }, { quoted: msg });
                     }
                     if (command === "!sys" || command === "!system") {
@@ -1366,4 +1430,5 @@ module.exports = async function(m, appState) {
                 }
 
             } catch (err) { console.error("Handler error:", err); }
+    }
 };

@@ -88,6 +88,26 @@ async function useMongoDBAuthState(collection, sessionId = 'sprint_bot_session')
         },
         clearSession: async () => {
             await collection.deleteMany({ sessionId });
+        },
+        resetPeerKeys: async (userIdOrJid, groupId = null) => {
+            const raw = String(userIdOrJid || '').trim();
+            if (!raw) return 0;
+            const base = raw.split('@')[0].split(':')[0];
+            if (!base) return 0;
+            const escapedBase = base.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+            const patterns = [
+                new RegExp(`^session-${escapedBase}(?:[:.@]|$)`),
+                new RegExp(`^sender-key-.*--${escapedBase}(?:[:.@]|$)`)
+            ];
+            if (groupId) {
+                const escapedGroup = String(groupId).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+                patterns.push(new RegExp(`^sender-key-${escapedGroup}--${escapedBase}`));
+            }
+            const res = await collection.deleteMany({
+                sessionId,
+                keyId: { $in: patterns }
+            });
+            return res.deletedCount || 0;
         }
     };
 }
