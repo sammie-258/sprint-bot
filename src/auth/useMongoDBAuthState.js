@@ -97,11 +97,12 @@ async function useMongoDBAuthState(collection, sessionId = 'sprint_bot_session')
             const escapedBase = base.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
             const patterns = [
                 new RegExp(`^session-${escapedBase}(?:[:.@]|$)`),
+                new RegExp(`^sender-key-.*::${escapedBase}(?:[:.@]|$)`),
                 new RegExp(`^sender-key-.*--${escapedBase}(?:[:.@]|$)`)
             ];
             if (groupId) {
                 const escapedGroup = String(groupId).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-                patterns.push(new RegExp(`^sender-key-${escapedGroup}--${escapedBase}`));
+                patterns.push(new RegExp(`^sender-key-${escapedGroup}::${escapedBase}(?:[:.@]|$)`));
             }
             const res = await collection.deleteMany({
                 sessionId,

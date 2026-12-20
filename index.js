@@ -118,6 +118,13 @@ function createSimpleCache(ttlMs = 300000, maxEntries = 2000) {
 }
 const msgRetryCounterCache = createSimpleCache(600000, 3000);
 const signalKeyCache = createSimpleCache(300000, 3000);
+// Bypass broken peer-phone PDO resend (which throws 400 bad-request and aborts sendRetryRequest before sending retry receipts)
+const placeholderResendCache = {
+    get: () => true,
+    set: () => {},
+    del: () => {},
+    flushAll: () => {}
+};
 let resetPeerSignalKeys = null;
 
 // Periodically clean up stale rateLimiter entries every 10 minutes
@@ -613,7 +620,9 @@ mongoose.connect(MONGO_URI).then(async () => {
                 logger: pinoLogger,
                 browser: Browsers.ubuntu('Chrome'),
                 msgRetryCounterCache,
-                msgRetryCounterMax: 5,
+                placeholderResendCache,
+                maxMsgRetryCount: 5,
+                retryRequestDelayMs: 250,
                 defaultQueryTimeoutMs: 60000,
                 shouldIgnoreJid: jid => !jid || jid === 'status@broadcast' || jid.includes('broadcast'),
                 syncFullHistory: false,

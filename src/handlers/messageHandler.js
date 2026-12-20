@@ -80,8 +80,9 @@ module.exports = async function(m, appState) {
                         const recent = (decryptFailures.get(senderId) || []).filter(t => now - t < 300000);
                         recent.push(now);
                         decryptFailures.set(senderId, recent);
-                        console.warn(`⚠️ Decryption failed (CIPHERTEXT #${recent.length}) from ${senderId} in ${chatId}`);
-                        if (recent.length >= 2 && typeof resetPeerSignalKeys === 'function') {
+                        const reason = Array.isArray(msg.messageStubParameters) ? msg.messageStubParameters.join(' | ') : '';
+                        console.warn(`⚠️ Decryption failed (CIPHERTEXT #${recent.length}) from ${senderId} in ${chatId}${reason ? ` [${reason}]` : ''}`);
+                        if (recent.length >= 3 && typeof resetPeerSignalKeys === 'function') {
                             decryptFailures.delete(senderId);
                             const cleared = await resetPeerSignalKeys(senderId, chatId).catch(() => 0);
                             console.log(`🔧 Auto-reset ${cleared} stale Signal key(s) for ${senderId} in ${chatId}`);
