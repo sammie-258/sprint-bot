@@ -24,22 +24,55 @@ module.exports = function(appState) {
         if (!appState.isConnected || !appState.sock || isMinutelyRunning) return;
         isMinutelyRunning = true;
         
-        // --- Scheduled Sprints ---
+        // --- Scheduled Sprints & Pomodoros ---
         try {
             const dueSprints = await ScheduledSprint.find({ startTime: { $lte: new Date() }, status: { $ne: 'failed' } });
             for (const sprint of dueSprints) {
                 try {
-                    const started = await startSprintSession(sprint.groupId, sprint.duration);
-                    if (started) {
-                        await appState.sock.sendMessage(sprint.groupId, { 
-                            text: `(Scheduled by @${sprint.createdBy.split('@')[0]})`, 
-                            mentions: [sprint.createdBy] 
+                    if (sprint.isPomodoro) {
+                        const busy = (appState.activeSprints && appState.activeSprints[sprint.groupId])
+                            || (appState.activePomodoros && appState.activePomodoros[sprint.groupId]);
+                        if (busy) {
+                            sprint.retryCount = (sprint.retryCount || 0) + 1;
+                            if (sprint.retryCount >= 5) sprint.status = 'failed';
+                            await sprint.save();
+                            continue;
+                        }
+                        const sprintTime = sprint.duration || 25;
+                        const breakTime  = sprint.breakTime || 5;
+                        const rounds     = sprint.rounds || 4;
+                        if (appState.activePomodoros) {
+                            appState.activePomodoros[sprint.groupId] = {
+                                sprintTime, breakTime, roundsLeft: rounds, totalRounds: rounds, lastParticipants: []
+                            };
+                        }
+                        const creatorTag = sprint.createdBy ? `\n(Scheduled by @${sprint.createdBy.split('@')[0]})` : '';
+                        await appState.sock.sendMessage(sprint.groupId, {
+                            text: `🍅 *SCHEDULED POMODORO STARTED!*\n\n🔄 Rounds: ${rounds}\n🏃 Sprint: ${sprintTime}m\n☕ Break: ${breakTime}m${creatorTag}\n\n*Round 1/${rounds} starting NOW!*`,
+                            mentions: sprint.createdBy ? [sprint.createdBy] : []
                         });
-                        await ScheduledSprint.deleteOne({ _id: sprint._id });
+                        const started = await startSprintSession(sprint.groupId, sprintTime);
+                        if (started) {
+                            await ScheduledSprint.deleteOne({ _id: sprint._id });
+                        } else {
+                            if (appState.activePomodoros) delete appState.activePomodoros[sprint.groupId];
+                            sprint.retryCount = (sprint.retryCount || 0) + 1;
+                            if (sprint.retryCount >= 5) sprint.status = 'failed';
+                            await sprint.save();
+                        }
                     } else {
-                        sprint.retryCount = (sprint.retryCount || 0) + 1;
-                        if (sprint.retryCount >= 5) sprint.status = 'failed';
-                        await sprint.save();
+                        const started = await startSprintSession(sprint.groupId, sprint.duration);
+                        if (started) {
+                            await appState.sock.sendMessage(sprint.groupId, { 
+                                text: `(Scheduled by @${sprint.createdBy.split('@')[0]})`, 
+                                mentions: [sprint.createdBy] 
+                            });
+                            await ScheduledSprint.deleteOne({ _id: sprint._id });
+                        } else {
+                            sprint.retryCount = (sprint.retryCount || 0) + 1;
+                            if (sprint.retryCount >= 5) sprint.status = 'failed';
+                            await sprint.save();
+                        }
                     }
                 } catch (e) {
                     sprint.retryCount = (sprint.retryCount || 0) + 1;

@@ -516,6 +516,8 @@ mongoose.connect(MONGO_URI).then(async () => {
         get sock() { return sock; },
         get isConnected() { return isConnected; },
         get groupCache() { return groupCache; },
+        get activeSprints() { return activeSprints; },
+        get activePomodoros() { return activePomodoros; },
         getTodayDateGMT1,
         awardBadge,
         startSprintSession,

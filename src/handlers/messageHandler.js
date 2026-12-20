@@ -33,6 +33,7 @@ const MONTH_MAP = {
 
 const processedMessages = new Set();
 const decryptFailures = new Map();
+const pendingCancels = new Map();
 
 function unwrapMessageContent(message) {
     let cur = message;
@@ -291,7 +292,7 @@ module.exports = async function(m, appState) {
 *!cancel* → Stop current timer
 
 ⚔️ *Duels & Fishing*
-*!duel @user 15* → 1v1 word battle (15 min)
+*!duel @user 15* → 1v1 word battle (5–240 min)
 *!fish [mins]* → Hook a random writer into a duel!
 *!bite* → Accept fish hook (150+ words = 🪙 scale)
 *!challenge 5000* → Group boss battle
@@ -327,6 +328,7 @@ module.exports = async function(m, appState) {
 *!log 500* → Add words manually
 *!feedback [msg]* → Send a suggestion
 *!schedule 20 in 60* → Plan a sprint
+*!schedule pomo 25 5 4 in 30* → Plan a Pomodoro
 *!unschedule* → Cancel plans`
                     }, { quoted: msg });
                 }
@@ -667,7 +669,7 @@ module.exports = async function(m, appState) {
                     if (opponentId === senderId) return sock.sendMessage(chatId, { text: "❌ You can't duel yourself!" }, { quoted: msg });
                     if (activeDuels[chatId])     return sock.sendMessage(chatId, { text: "⚠️ A duel or fishing duel is already active here!" }, { quoted: msg });
                     if (activeSprints[chatId])   return sock.sendMessage(chatId, { text: "⚠️ Can't start a duel during a sprint." }, { quoted: msg });
-                    if (duration < 5 || duration > 60) return sock.sendMessage(chatId, { text: "❌ Duration must be 5–60 minutes." }, { quoted: msg });
+                    if (duration < 5 || duration > 240) return sock.sendMessage(chatId, { text: "❌ Duration must be 5–240 minutes (up to 4 hours)." }, { quoted: msg });
 
                     await startDuelSession({
                         chatId,
@@ -1350,11 +1352,53 @@ module.exports = async function(m, appState) {
 
                 // ── !SCHEDULE ───────────────────────────────────────────────────────
                 if (command === "!schedule") {
-                    if (args[2] !== 'in') return sock.sendMessage(chatId, { text: "❌ Use: `!schedule 20 in 60`" }, { quoted: msg });
+                    const sub = args[1]?.toLowerCase();
+                    if (sub === "pomo" || sub === "pomodoro") {
+                        const inIdx = args.findIndex((a, i) => i >= 2 && a.toLowerCase() === 'in');
+                        if (inIdx === -1 || !args[inIdx + 1]) {
+                            return sock.sendMessage(chatId, {
+                                text: "❌ Use: `!schedule pomo 25 5 4 in 30`\n_(Or shorthand: `!schedule pomo in 30` for 25m sprint / 5m break / 4 rounds)_"
+                            }, { quoted: msg });
+                        }
+                        const wait = parseInt(args[inIdx + 1]);
+                        const pomoArgs = args.slice(2, inIdx).map(v => parseInt(v));
+                        const sprintTime = pomoArgs.length >= 1 ? pomoArgs[0] : 25;
+                        const breakTime  = pomoArgs.length >= 2 ? pomoArgs[1] : 5;
+                        const rounds     = pomoArgs.length >= 3 ? pomoArgs[2] : 4;
+
+                        if (isNaN(wait) || wait < 1 || wait > 1440) {
+                            return sock.sendMessage(chatId, { text: "❌ Start delay must be 1–1440 minutes." }, { quoted: msg });
+                        }
+                        if (isNaN(sprintTime) || sprintTime < 5 || sprintTime > 120 || isNaN(breakTime) || breakTime < 1 || breakTime > 60 || isNaN(rounds) || rounds < 1 || rounds > 12) {
+                            return sock.sendMessage(chatId, { text: "❌ Invalid Pomodoro values. Limits: Sprint `5–120m`, Break `1–60m`, Rounds `1–12`." }, { quoted: msg });
+                        }
+
+                        const startAt = new Date(Date.now() + wait * 60000);
+                        await ScheduledSprint.create({
+                            groupId: chatId,
+                            startTime: startAt,
+                            duration: sprintTime,
+                            isPomodoro: true,
+                            breakTime,
+                            rounds,
+                            createdBy: senderId
+                        });
+                        pushActivity('schedule', `Pomodoro (${sprintTime}/${breakTime} × ${rounds}) scheduled by @${senderName}`, '🍅');
+                        const timeStr = startAt.toLocaleTimeString('en-GB', { timeZone: TIMEZONE, hour: '2-digit', minute: '2-digit' });
+                        return sock.sendMessage(chatId, {
+                            text: `🍅 *Pomodoro Scheduled!*\n\n🏃 Sprint: *${sprintTime} mins*\n☕ Break: *${breakTime} mins*\n🔄 Rounds: *${rounds}*\n⏰ Starts: In *${wait} mins* (~${timeStr} GMT+1)`
+                        }, { quoted: msg });
+                    }
+
+                    if (args[2]?.toLowerCase() !== 'in') {
+                        return sock.sendMessage(chatId, { text: "❌ Use: `!schedule 20 in 60` or `!schedule pomo 25 5 4 in 30`" }, { quoted: msg });
+                    }
                     const dur  = parseInt(args[1]), wait = parseInt(args[3]);
-                    if (isNaN(dur) || isNaN(wait)) return sock.sendMessage(chatId, { text: "❌ Invalid numbers." }, { quoted: msg });
+                    if (isNaN(dur) || isNaN(wait) || dur < 5 || dur > 240 || wait < 1 || wait > 1440) {
+                        return sock.sendMessage(chatId, { text: "❌ Invalid numbers. Duration: 5–240m, Delay: 1–1440m." }, { quoted: msg });
+                    }
                     const startAt = new Date(Date.now() + wait * 60000);
-                    await ScheduledSprint.create({ groupId: chatId, startTime: startAt, duration: dur, createdBy: senderId });
+                    await ScheduledSprint.create({ groupId: chatId, startTime: startAt, duration: dur, isPomodoro: false, createdBy: senderId });
                     pushActivity('schedule', `Sprint scheduled by @${senderName}`, '📅');
                     const timeStr = startAt.toLocaleTimeString('en-GB', { timeZone: TIMEZONE, hour: '2-digit', minute: '2-digit' });
                     return sock.sendMessage(chatId, { text: `📅 *Sprint Scheduled!*\nDuration: ${dur} mins\nStart: In ${wait} mins (~${timeStr} GMT+1)` }, { quoted: msg });
@@ -1363,8 +1407,8 @@ module.exports = async function(m, appState) {
                 // ── !UNSCHEDULE ─────────────────────────────────────────────────────
                 if (command === "!unschedule") {
                     const r = await ScheduledSprint.deleteMany({ groupId: chatId });
-                    if (r.deletedCount > 0) pushActivity('schedule', `Sprint cancelled by @${senderName}`, '🚫');
-                    return sock.sendMessage(chatId, { text: r.deletedCount > 0 ? `✅ Scheduled sprint cancelled.` : "🤷 None found." }, { quoted: msg });
+                    if (r.deletedCount > 0) pushActivity('schedule', `Scheduled session cancelled by @${senderName}`, '🚫');
+                    return sock.sendMessage(chatId, { text: r.deletedCount > 0 ? `✅ Cancelled ${r.deletedCount} scheduled session(s).` : "🤷 None found." }, { quoted: msg });
                 }
 
                 // ── !TIME ───────────────────────────────────────────────────────────
@@ -1397,8 +1441,32 @@ module.exports = async function(m, appState) {
                     return sock.sendMessage(chatId, { text: `✅ Your profile has been archived. You will no longer receive reminders, notifications, or automatic freezes. Contact an admin if you wish to reactivate.` }, { quoted: msg });
                 }
 
-                // ── !CANCEL ─────────────────────────────────────────────────────────
+                // ── !CANCEL (Requires 20s confirmation to prevent accidental stops) ──
                 if (command === "!cancel" || command === "!stop") {
+                    const activeItems = [];
+                    if (pendingFish && pendingFish[chatId]) activeItems.push("fishing line");
+                    if (activePomodoros[chatId]) activeItems.push("Pomodoro");
+                    else if (activeSprints[chatId]) activeItems.push("sprint");
+                    if (activeDuels[chatId]) activeItems.push(activeDuels[chatId].isFish ? "fishing duel" : "duel");
+
+                    if (activeItems.length === 0) {
+                        pendingCancels.delete(chatId);
+                        return sock.sendMessage(chatId, { text: "💤 Nothing to cancel." }, { quoted: msg });
+                    }
+
+                    const subArg = args[1]?.toLowerCase();
+                    const pending = pendingCancels.get(chatId);
+                    const isConfirmed = (subArg === "confirm" || subArg === "yes") && pending && pending.expiresAt > Date.now();
+                    const isOwnerForce = isOwner && subArg === "force";
+
+                    if (!isConfirmed && !isOwnerForce) {
+                        pendingCancels.set(chatId, { requester: senderId, expiresAt: Date.now() + 20000 });
+                        return sock.sendMessage(chatId, {
+                            text: `⚠️ *Confirm Cancellation*\n\nAre you sure you want to stop the active *${activeItems.join(' & ')}*?\nType *!cancel confirm* within *20 seconds* to end it.`
+                        }, { quoted: msg });
+                    }
+
+                    pendingCancels.delete(chatId);
                     let txt = "";
                     if (pendingFish && pendingFish[chatId]) {
                         if (pendingFish[chatId].timeout) clearTimeout(pendingFish[chatId].timeout);
@@ -1426,7 +1494,6 @@ module.exports = async function(m, appState) {
                         delete activeDuels[chatId];
                         txt += duel.isFish ? "🎣 Fishing duel cancelled.\n" : "🚫 Duel cancelled.\n";
                     }
-                    if (!txt) txt = "💤 Nothing to cancel.";
                     await sock.sendMessage(chatId, { text: txt.trim() }, { quoted: msg });
                 }
 
