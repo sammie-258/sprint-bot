@@ -376,12 +376,12 @@ module.exports = async function(m, appState) {
                     if (!sub || sub === "status") {
                         const mode = await personality.getVibeMode(chatId);
                         const label = mode === "spicy"
-                            ? "Spicy Coach 🌶️ (PG-16)"
+                            ? "Spicy Coach 🌶️ (18+)"
                             : mode === "sassy"
                                 ? "Sassy Coach 🔥"
                                 : "OFF (Classic Clean)";
                         return sock.sendMessage(chatId, {
-                            text: `🎭 *Group Bot Vibe:* *${label}*\n\nAdmins can switch modes with:\n• \`!vibe sassy\` — Sassy Writing Coach 🔥\n• \`!vibe spicy\` — PG-16 Praise & Roast 🌶️\n• \`!vibe off\` — Classic Clean Mode`
+                            text: `🎭 *Group Bot Vibe:* *${label}*\n\nAdmins can switch modes with:\n• \`!vibe sassy\` — Sassy Writing Coach 🔥\n• \`!vibe spicy\` — Spicy Mode (18+) 🌶️\n• \`!vibe off\` — Classic Clean Mode`
                         }, { quoted: msg });
                     }
 
@@ -398,10 +398,10 @@ module.exports = async function(m, appState) {
                             text: `🎭 *Bot Vibe: Sassy Coach* 🔥\n_Oya, Sassy Writing Coach is back on duty—no dulling!_`
                         }, { quoted: msg });
                     }
-                    if (["spicy", "kinky", "velvet", "roast", "taskmaster", "pg16", "16+"].includes(sub)) {
+                    if (["spicy", "kinky", "velvet", "roast", "taskmaster", "18+", "nsfw"].includes(sub)) {
                         await personality.setVibeMode(chatId, "spicy");
                         return sock.sendMessage(chatId, {
-                            text: `🌶️ *Bot Vibe: Spicy Coach (PG-16)* 🖤\n_Alright, darlings—praise & roast mode is live. Behave, write hard, and maybe you'll earn a gold star._`
+                            text: `🌶️ *Bot Vibe: Spicy Coach (18+)* 🖤\n_Spicy mode is now active for this group. Admins can switch back anytime with \`!vibe sassy\` or \`!vibe off\`._`
                         }, { quoted: msg });
                     }
                     if (["off", "classic", "chill", "disable"].includes(sub)) {

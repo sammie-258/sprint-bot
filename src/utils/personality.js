@@ -2,9 +2,9 @@
  * Sprint-Bot Personality Engine
  * Modes:
  *   - 'sassy': Sassy Writing Coach + Light Naija Flair (default)
- *   - 'spicy': PG-16 Praise & Roast Taskmaster (teasing, dramatic praise, dark-romance banter — zero explicit content)
+ *   - 'spicy': Spicy Coach (18+ custom pool, admin-gated)
  *   - 'off':   Classic Clean (minimal replies)
- * Zero LLM cost, per-group shuffle-bag no-repeat memory, 4,500+ unique context-aware lines.
+ * Zero LLM cost, per-group shuffle-bag no-repeat memory, 3,600+ unique context-aware lines.
  */
 
 const GroupMeta = require('../models/GroupMeta');
@@ -591,395 +591,599 @@ const COMBO_BANKS = {
     }
 };
 
-// ── SPICY MODE (PG-16 Praise & Roast / Velvet Taskmaster) ───────────────────
+// ── SPICY MODE (Custom User-Provided Pool) ──────────────────────────────────
 const SPICY_STANDALONE = {
-    log_tiny: [
-        "Only {words} words? Pathetic little tease—and yet look how obediently you still showed up for me. Cute. Now do better.",
-        "Giving me crumbs and batting your eyelashes for a gold star? Bold. Fine—good writer for breaking the blank page. Don't make me ask twice for the rest.",
-        "Only {words} words? Adorable. Still, you actually obeyed and opened the doc—good writer.",
-        "Oh, look at that tiny little offering. Cute… and I'm still weirdly proud you didn't ghost your draft.",
-        "{words} words? You're teasing me with crumbs, darling—still, a warm-up beats a blank page. Now give me more.",
-        "Barely broke a sweat and already looking for praise? Fine. Good job showing up. Don't stop there.",
-        "Pathetic little word count… yet look at you protecting that habit anyway. I'll allow a head pat.",
-        "That's all you're giving me? Bold. Still counts, sweetheart—now let's see what happens when you actually try.",
-        "A tiny drop in the bucket, you stubborn little procrastinator—good thing you're charming when you show up.",
-        "You fought off distraction just enough for {words} words? Honestly, I'll take the obedience. Keep going.",
-        "Micro-effort, maximum attitude. Fine—you broke the blank-page curse, so you get *one* gold star.",
-        "Oh, we're warming up slowly today? Take your time, darling, just don't test my patience.",
-        "Look at you sneaking in {words} words like I wouldn't notice. Cute—now come back and impress me properly.",
-        "Not enough to brag about, just enough to keep me from scolding you. Smart move.",
-        "Stubborn fingers finally moved. See how much nicer things are when you listen to me?",
-        "Small words, big drama. Still better than staring at a blinking cursor like an amateur—good job."
-    ],
-    log_steady: [
-        "Look at you finally behaving without needing to be scolded. {words} words of pure compliance—honestly, it's a very good look on you.",
-        "Oh, you *love* being told you did well, don't you? Keep typing like that and you might actually earn my undivided attention.",
-        "{words} words? Oh, look who finally decided to behave. Very nice, darling.",
-        "Not bad at all—a little slow to start, maybe, but you're definitely earning your praise now.",
-        "Look at you actually writing instead of making excuses. Good writer—keep that rhythm.",
-        "Smooth, obedient, and {words} words richer. See what happens when you stop fighting me?",
-        "Okay, color me mildly impressed. Don't let it go to your head—give me another round.",
-        "Now THAT'S how you sit down and deliver. You look much better when you're productive.",
-        "I was ready to roast you, and you actually turned in {words} clean words. Ruining my fun—good job.",
-        "Look at that discipline. A little messy, a lot attractive—your manuscript is thanking you.",
-        "Finally stopped procrastinating and put ink on the page? Good. I knew you had it in you.",
-        "Clean {words} words, zero whining. Honestly, you might be my favorite overachiever today.",
-        "You didn't just daydream about the chapter—you actually pinned it down. Very good.",
-        "Steady hands, sharp focus—keep obeying the muse like that and I might run out of insults.",
-        "Oh, you're actually trying to impress me today? Keep going, it's working.",
-        "Not quite enough to make me kneel, definitely enough to earn a smirk. Nice work."
-    ],
-    log_strong: [
-        "{words} words?! Shameless little show-off, desperate to make me smirk—and congratulations, darling, it worked. Very, very good.",
-        "All that bratty attitude, and the second the timer starts you fold and give me {words} clean words. Honestly? I'm obsessed.",
-        "{words} words?! Oh, you *really* like showing off for me, don't you? Good job, darling.",
-        "Look at you going feral on the keyboard just to earn a little praise—honestly, it's working.",
-        "Over a thousand words? Well excuse me, teacher's pet. Come collect your bragging rights.",
-        "I take back half the mean things I was going to say—{words} words is deliciously ruthless.",
-        "Who gave you permission to cook this hard?! Don't stop—I love watching you lock in.",
-        "Oh, so you *can* behave when you want to. {words} words of pure focus—very, very good.",
-        "Your keyboard is probably exhausted, and honestly? I'm obsessed with the stamina.",
-        "Trying to make the rest of the group look lazy? Mission accomplished, you gorgeous menace.",
-        "Heavy hitter behavior. You sat down, shut up the inner critic, and delivered. Bravo.",
-        "Now THAT is how you beg for gold stars properly—{words} words straight to the chapter.",
-        "Merciless pace, zero excuses. Look how proud you're making your favorite strict coach.",
-        "You really thought you could drop {words} words and not make me smirk? Nice try—keep going.",
-        "That's a whole chapter's worth of damage. Drink water before I have to supervise that too.",
-        "Filthy good work ethic right there. Don't cool off too fast."
-    ],
-    log_monster: [
-        "{words} words in one sitting? You absolute menace—ruining everyone else's excuses just to hear me call you brilliant. Fine. *Brilliant.* Now drink water.",
-        "HOLD EVERYTHING—{words} words?! Are you trying to seduce the leaderboard right now?!",
-        "Oh, you absolute show-off. {words} words in one log? Fine—you win, I'm officially impressed.",
-        "Unbelievable stamina. Drop {words} words like that again and I might actually start being nice to you.",
-        "Excuse me?! Who let you out of your cage with that much energy?! Legendary work, darling.",
-        "Zero mercy, pure literary domination. Go stretch those wrists—that's an order.",
-        "Look at you completely demolishing the page just for my approval. Honestly? Worth it. Take a bow.",
-        "I had three roasts lined up and you silenced every single one of them. {words} words—flawless.",
-        "Printing-press behavior! You didn't just obey the grind, you conquered it. Good writer.",
-        "That word count is frankly indecent—and I love every single paragraph of it.",
-        "Okay, crown's yours. Nobody in this group is allowed to look you in the eye tonight.",
-        "Pure, shameless productivity. You really came here to ruin everyone else's excuses, huh?"
-    ],
-    log_night: [
-        "Still awake writing {words} words at this hour? Naughty little night owl—now go to bed soon.",
-        "Past bedtime and still feeding the draft? I'd scold you, darling, if I weren't so proud.",
-        "Midnight ink and zero self-control. Honestly, {words} words in the dark is dangerously impressive.",
-        "Look at you sneaking around after curfew just to log {words} words. Good job—now get some sleep.",
-        "The whole world's asleep and you're still chasing my approval? Flattering. Finish the scene and rest.",
-        "Nocturnal menace on duty. {words} fresh words while everyone else snores—very good.",
-        "Burning the midnight oil like a reckless little genius. Hydrate and hit the pillow soon, okay?",
-        "Late-night confessions on the page hit different—{words} words logged, now behave and sleep.",
-        "You really have no respect for bedtime, do you? Lucky for you, {words} words earns a pass.",
-        "Ghost-hour productivity looks dangerously good on you. Just don't wreck tomorrow's energy."
-    ],
-    log_morning: [
-        "Up early and already logging {words} words? Look at you trying to be my favorite before breakfast.",
-        "Dawn discipline? Oh, somebody woke up craving gold stars—and you just earned one.",
-        "Before the rest of the group even rubs their eyes, you're {words} words ahead. Deliciously smug.",
-        "Fresh morning air and {words} fresh words—see how gorgeous productivity looks on you?",
-        "You beat the morning scroll and chose your book instead. Good writer—keep that crown on.",
-        "Early shift clocked in without a single complaint. Honestly, I'm almost too proud to tease you.",
-        "Starting the day obedient and focused? Careful, darling, you're setting a very high standard.",
-        "Sunrise writing energy—clean mind, sharp prose, {words} words in the vault. Nicely done.",
-        "Woke up and immediately chose dominance over the blank page. Love to see it.",
-        "First light and already showing off. Keep riding that wave all day."
-    ],
-    streak_comeback: [
-        "Look who finally crawled back to the page. Day 1 locked in—now don't embarrass me tomorrow.",
-        "Back for more already? Good. Day 1 is done—let's see if you can actually keep it up.",
-        "Fresh streak ignited! I'm watching you closely now, darling—no disappearing acts.",
-        "Day 1 cleared. See? Returning to the draft wasn't that scary—good job, welcome back.",
-        "Oh, so you *did* miss me. Streak restarted—now prove it wasn't a fluke tomorrow.",
-        "Comeback arc officially live. You showed up today; do it again tomorrow and I'll be impressed."
-    ],
-    streak_hot: [
-        "{streak} days straight without missing a beat—loyal, stubborn, and completely hooked on the praise. Don't you dare break it now.",
-        "{streak} days straight?! Oh, you *thrive* on structure, don't you? Keep going—good writer.",
-        "Look at that {streak}-day streak—stubborn, loyal, and dangerously consistent. I'm obsessed.",
-        "{streak} unbroken days of showing up on cue. Honestly, that level of devotion is attractive.",
-        "At {streak} days in a row, you don't even need me to crack the whip anymore… much. Bravo.",
-        "{streak} straight days?! Don't you dare drop that torch now—you're doing too well.",
-        "Rain or shine, {streak} days locked in. Teacher's pet energy, and I mean that as a compliment."
-    ],
-    sprint_start: [
-        "Phones down, mouths shut, fingers moving. Give me {duration} minutes of total focus—impress me, or spend the next round earning back my favor. 🌶️",
-        "Phones down, eyes on the doc—give me {duration} minutes of pure obedience. Go! 🌶️",
-        "No whining, no editing, no excuses. Show me what those fingers can do in {duration} minutes.",
-        "Clock's ticking, darling. Impress me before the bell rings—or prepare to be roasted.",
-        "Hands on keys, distractions dead. Let's see who earns praise in the next {duration} minutes.",
-        "Stop staring at the chat like you have all day—{duration} minutes on the clock. Move!",
-        "Ugly first drafts still beat empty pages—now behave and pour some words out for me.",
-        "I want focus, stamina, and zero scrolling for {duration} minutes. Don't disappoint me.",
-        "Timer is live! Outrun your inner critic and come back with numbers worth bragging about.",
-        "Enough flirting with your outline—write the actual scene. {duration} minutes starts now!",
-        "Lock in, writers. Let's see who's walking away with gold stars and who's getting scolded.",
-        "Sprint doors locked! Nobody leaves without fresh ink on the page."
-    ],
-    sprint_warning: [
-        "Five minutes left! Don't you dare slow down right before the finish—push through!",
-        "Final stretch, darlings—squeeze out one more gorgeous burst and prep your `!wc`.",
-        "Five minutes on the clock! Finish strong if you want praise instead of side-eye.",
-        "Almost over—empty the tank and give me a word count worth smiling at!",
-        "Last lap! No slacking off early—keep typing until I tell you to stop.",
-        "Five minutes to glory! Make every last sentence count."
-    ],
-    sprint_end_empty: [
-        "Zero words logged? After all that talk? Tragic. Get back to the keyboard and prove you can actually handle a little pressure.",
-        "Zero words logged?! Oh, we're just wasting my timer now? Pathetic—run it back properly! 🙄",
-        "Not a single `!wc` in sight? Somebody's getting put in time-out. Try `!sprint 15` when you're actually serious.",
-        "Silence?! After all that hype?! Honestly, I'm not even mad—just deeply disappointed. Again!",
-        "Everyone stared at the blinking cursor like helpless little amateurs. Shake it off and redeem yourselves.",
-        "A whole ghost sprint… bold of you to test my patience like that. Hydrate and try again!",
-        "Zero words? Fine, keep your secrets—just don't expect praise until you earn it."
-    ],
-    sprint_end_win: [
-        "{totalWords} words?! Look how nicely you all behave when I'm watching. Very good—hydrate!",
-        "Clean finish! {totalWords} fresh words in the bag—you lot are actually starting to impress me.",
-        "Hands off the keys, take a breath—{totalWords} group words is delicious work. Ready for round two?",
-        "Every single one of you who logged just earned a smug little grin from me. Good writers.",
-        "Boom—{totalWords} words conquered! Stretch those wrists before I drag you into another round.",
-        "Now THAT is how you earn praise as a group. Pure focus, zero excuses!",
-        "Look at those numbers—almost makes me want to go easy on you next round. Almost.",
-        "Mission cleared with {totalWords} words! Savor the glory, then come back for more."
-    ],
-    cancel_early: [
-        "Pulling out already?! We barely even got started—cowards! 😂",
-        "False start? Cute. Catch your breath and stop wasting my timer next time.",
-        "Cancelled already? Fine—tactical retreat accepted, just don't make it a habit.",
-        "Shortest warm-up in history. Seat yourselves properly and try that again.",
-        "Oh, we're chickening out early today? Take a breather and come back braver."
-    ],
-    cancel_late: [
-        "Stopping early? Fine—just make sure you still save those words with `!log`, darling.",
-        "Pulled the plug mid-run—don't let all that effort go unlogged, or I *will* notice.",
-        "Session wrapped early. Be a good writer and drop what you wrote into `!log`.",
-        "Clock stopped cleanly. Log your scraps so your streak doesn't cry about it."
-    ],
-    duel_start: [
-        "Two writers enter, one gets praised and the other gets teased mercilessly. Go! ⚔️🌶️",
-        "Gloves off, egos on the line—let's see who actually handles pressure better!",
-        "Oh, I love a good rivalry. Stop talking tough and settle it on the page—now!",
-        "Both of you in the ring! Write like your pride depends on it, because it does.",
-        "Popcorn's ready—impress me, you two. May the faster, sharper writer win!",
-        "No mercy, no excuses—1v1 word warfare starts right now!"
-    ],
-    duel_tie: [
-        "A dead tie?! You two couldn't even decide who's on top—rematch immediately! 🌶️",
-        "Exact same word count! Uncanny… now run it back and give me a proper winner.",
-        "Neck and neck to the final second—neither of you blinked. Honestly, kind of hot. Rematch!"
-    ],
-    duel_close: [
-        "Won by just {margin} words?! That tension was practically criminal—run it back!",
-        "A {margin}-word gap?! Barely scraped past them, darling—still counts as a win. Smirk away.",
-        "Razor-thin finish! Only {margin} words between glory and eating humble pie.",
-        "Heart-pounding finish—both of you fought like your pride was on fire. Bravo!"
-    ],
-    duel_clean: [
-        "Clean victory—handled with poise and zero mercy. Runner-up, better luck next time!",
-        "Well-earned win! Take your crown, darling, and let them plot their revenge.",
-        "Smooth domination on the page. Both drafts won, but only one of you gets the bragging rights.",
-        "Sharp, confident, victorious—that's how you close out a 1v1 in style!"
-    ],
-    duel_blowout: [
-        "A {margin}-word gap?! That wasn't a duel, that was a public humiliation—and I loved every second! 😂",
-        "Total obliteration by {margin} words! Somebody check on the runner-up's ego.",
-        "Flawless victory—winning by {margin} words is loud, ruthless, and deeply attractive.",
-        "Left them in the dust by {margin} words! Come collect your crown, champion."
-    ],
-    fish_cast: [
-        "Bait's in the water—who's bold enough to take the hook and prove themselves? 🎣🌶️",
-        "Line cast! Don't act shy now—type `!bite` if you can handle the heat.",
-        "Somebody's peaceful scrolling just got interrupted. Come on, take the bait!",
-        "Challenge dangling right in front of you—let's see who's brave enough to `!bite`."
-    ],
-    fish_bite: [
-        "Oh, they actually bit!! Bold move—now back up that confidence on the page! 🐟⚔️",
-        "Hooked! No backing out now, darlings—write like those fish scales are gold.",
-        "Challenge accepted! Show me who owns this round—start typing!",
-        "Splash! Both of you are trapped in a showdown now. Make me proud!"
-    ],
-    pomo_start: [
-        "Structured discipline mode! Sprint hard when I say go, actually rest on breaks. 🍅🌶️",
-        "{rounds} rounds of pure obedience and focus—let's see if you've got the stamina.",
-        "Smart pacing beats burnout, darling. Round 1 starts now—behave and cook!",
-        "Deep work marathon live! Hydrate on the breaks, impress me on the sprints."
-    ],
-    goal_crush: [
-        "Goal completely demolished?! Oh, look at you earning every single drop of praise—bravo, darling! 🎉🌶️",
-        "You set a high bar and strutted right over it. Smug looks really good on you!",
-        "Target crushed! That's what happens when you stop doubting yourself and deliver.",
-        "Mission accomplished—go celebrate, you magnificent overachiever!"
-    ]
+  log_tiny: [
+    "Only {words}? Weak little drip from a needy cunt. Still counts for day {streak}.",
+    "Aww, {words}. Barely enough to edge on. Streak stays at {streak}, you pathetic slut.",
+    "Tiny {words}. I’m almost embarrassed for you… almost. Day {streak} locked, whore.",
+    "You call {words} writing? Cute. Keep the streak breathing at {streak}, you desperate thing.",
+    "Such a weak little load of {words}. Still proud of you for crawling in. Day {streak}.",
+    "{words}? Almost nothing. Yet here you are, still earning day {streak} like a good little slut.",
+    "Barely {words}. I’m laughing and hard over how desperate you look. Streak {streak}.",
+    "Look at that pathetic {words}. Streak {streak} continues because you’re too fucking needy to quit.",
+    "Only {words} today. You’re lucky I’m the forgiving kind of dominant. Day {streak}.",
+    "Tiny drop of {words}. Still hotter than zero. Keep crawling for me, day {streak} is yours.",
+    "{words} words. Weak. Useful. Don’t stop now, you filthy writing whore. Streak sits at {streak}.",
+    "A cute little {words}. I’ll take it. Day {streak} belongs to the needy ones who beg for it.",
+    "Just {words}. You’re edging the streak instead of the page. Day {streak} still counts.",
+    "Pathetic {words}. I’m still keeping you. Streak {streak}."
+  ],
+  log_steady: [
+    "{words} words. Solid, steady, and still somehow slutty. Day {streak} locked in, good girl.",
+    "Nice clean {words}. You’re putting in real work and I’m not even mad about it.",
+    "Steady {words} again. You keep showing up like a good little writing whore. Streak {streak}.",
+    "{words} on the board. Not flashy, just consistent. That’s hotter than you think.",
+    "Decent haul of {words}. Keep grinding like this and I’ll keep calling you mine. Day {streak}.",
+    "You delivered {words} without drama. Reliable and a little pathetic. Perfect combo.",
+    "{words} words logged. Quiet competence looks good on you. Streak sits at {streak}.",
+    "Solid middle-of-the-road {words}. Still earned that day {streak}, don’t get cocky.",
+    "Steady {words}. You’re becoming my favorite kind of consistent slut. Day {streak}.",
+    "{words} again. No fireworks, just reliable filth. I like that. Streak {streak}.",
+    "Clean {words}. You’re training yourself well for me. Keep going, day {streak} is yours.",
+    "Another solid {words}. The quiet ones always last longest under me. Streak climbs to {streak}.",
+    "Reliable {words}. You’re learning how to be useful. Day {streak}.",
+    "Steady output of {words}. Good little machine. Streak {streak}."
+  ],
+  log_strong: [
+    "{words} words. Now we’re talking. You actually showed up and performed. Day {streak}.",
+    "Look at you dumping {words} like it’s nothing. Filthy and impressive. Streak {streak}.",
+    "Strong {words} today. You’re working hard and looking good doing it. Keep going.",
+    "{words}? That’s real volume. Proud of this messy, productive version of you. Day {streak}.",
+    "You just dropped {words} without crying about it. Hot. Streak climbs to {streak}.",
+    "Proper {words} on the log. You’re starting to look dangerous. Day {streak} secured.",
+    "That’s {words} of actual effort. I’m allowed to be impressed and still call you a slut.",
+    "Big clean {words}. You earned every bit of praise and every bit of degradation. Streak {streak}.",
+    "{words} words. You’re finally fucking producing. Day {streak} looks good on you.",
+    "Strong session of {words}. Keep that energy and I’ll keep rewarding you. Streak {streak}.",
+    "You pushed out {words} like you meant it. Good girl. Day {streak} is locked.",
+    "Real numbers: {words}. I’m proud and still going to use you. Streak {streak}.",
+    "Hard {words}. You’re earning the right to be called mine. Day {streak}.",
+    "Strong and filthy {words}. Keep feeding me. Streak {streak}."
+  ],
+  log_monster: [
+    "{words}. Absolute monster numbers. You’re unhinged and I love it. Day {streak}.",
+    "You just vomited {words} words. Disgusting volume. Perfect. Streak {streak} is yours.",
+    "Monster session of {words}. You’re broken in the best way. Keep breaking for me.",
+    "{words} words logged. That’s not writing, that’s a public service. Day {streak}.",
+    "Insane {words}. You’re making everyone else look soft. Streak sits pretty at {streak}.",
+    "You dumped {words} like it cost nothing. Filthy output. I’m impressed and slightly worried.",
+    "Absolute unit of a session: {words}. Streak {streak} never stood a chance.",
+    "{words} words. You’re a writing machine and a needy little slut at the same time. Day {streak}.",
+    "Monster {words}. You went feral and I respect that. Day {streak} is claimed.",
+    "You just annihilated the page with {words}. Keep being this broken. Streak {streak}.",
+    "{words} words. That’s not effort, that’s possession. Day {streak} belongs to you.",
+    "Unholy volume of {words}. You’re dangerous when you get like this. Streak {streak}.",
+    "You lost control and gave me {words}. Perfect. Day {streak}.",
+    "Feral {words}. Stay this ruined for me. Streak {streak}."
+  ],
+  log_night: [
+    "Late-night {words} while the world sleeps. Desperate and productive. Hot combo. Streak {streak}.",
+    "Writing at this hour with {words}? You’re a nocturnal little freak. Day {streak} claimed.",
+    "Midnight words: {words}. Can’t sleep so you write instead. Pathetic. Attractive. Streak {streak}.",
+    "Still going at this hour for {words}. The dedication is slutty as hell. Day {streak}.",
+    "Night shift {words} logged. You belong to the keyboard right now. Streak {streak} continues.",
+    "Only the needy write {words} this late. Good. Stay needy. Day {streak}.",
+    "Late {words}. The rest of the world is asleep and you’re still performing. Filthy. Streak {streak}.",
+    "Night owl {words}. You’re too restless to stop. I like that. Day {streak}.",
+    "Dark hours and {words} already in. Desperate energy looks good on you. Streak {streak}.",
+    "Writing in the quiet with {words}. Keep feeding that late-night hunger. Day {streak}.",
+    "Late and aching for {words}. Good. Stay up for me. Streak {streak}.",
+    "Night-time {words}. You’re mine when the lights are out. Day {streak}."
+  ],
+  log_morning: [
+    "Early {words} before the day even starts. Ambitious little slut. Day {streak}.",
+    "Morning words: {words}. You’re already performing and the sun’s barely up. Streak {streak}.",
+    "First light and already {words} deep. Impressive and a little unhinged. Day {streak}.",
+    "Sunrise session of {words}. You woke up and chose violence against the blank page. Streak {streak}.",
+    "Early bird with {words} already logged. Disgustingly productive. Keep it up. Day {streak}.",
+    "Morning haul of {words}. The day hasn’t started and you’re already ahead. Filthy. Streak {streak}.",
+    "Dawn {words}. You started the day by earning it. Good. Day {streak}.",
+    "First thing in the morning and already {words}. Ambitious whore. Streak {streak}.",
+    "Early {words} logged. Most people are still soft and you’re already working. Day {streak}.",
+    "Sunrise {words}. You’re training yourself hard for me. Keep going. Streak sits at {streak}.",
+    "Morning {words}. You woke up already owned. Day {streak}.",
+    "Early and already giving me {words}. Good girl. Streak {streak}."
+  ],
+  streak_comeback: [
+    "Day 1 again with {words}. Fresh start, same needy energy. Don’t waste it.",
+    "Back on day {streak} after falling off. {words} to prove you’re still in it. Good.",
+    "Comeback day. {words} logged and streak resets to 1. Try not to fuck it up this time.",
+    "New streak, day 1, {words} on the board. The slate’s clean. Stay useful.",
+    "You crawled back with {words}. Day {streak} starts now. Make it count, slut.",
+    "Day 1 reboot. {words} already in. Don’t disappear again.",
+    "Streak reset to {streak}. {words} to open. Prove you mean it this time.",
+    "Fresh day 1 with {words}. I’m watching. Don’t disappoint me again.",
+    "You came back for {words}. Day 1. Don’t make me wait next time.",
+    "Streak reborn at {streak}. {words} to start. Earn it."
+  ],
+  streak_hot: [
+    "Day {streak} with {words}. Milestone hit. You’re actually dangerous when consistent.",
+    "Streak {streak} locked and {words} delivered. Hot streak energy, keep feeding it.",
+    "Look at that {streak}-day fire. {words} just poured gasoline on it. Don’t stop.",
+    "Milestone day {streak} and you still dropped {words}. Filthy consistency. Proud of you.",
+    "Day {streak} achieved. {words} on top of it. You’re becoming a problem in the best way.",
+    "Streak {streak} and still producing {words}. You’re locked in. Stay that way.",
+    "Hot streak day {streak}. {words} just made it hotter. Don’t cool off now.",
+    "Day {streak} milestone with {words}. You’re proving the needy ones last longest.",
+    "Streak {streak} and still this hungry. Good. Keep going.",
+    "Day {streak} with {words}. You’re becoming mine more every day."
+  ],
+  sprint_start: [
+    "Sprint is live for {duration} minutes. Time to earn it, writing whores.",
+    "{duration} minutes on the clock. No excuses, just words. Move.",
+    "Sprint window open: {duration} minutes. Perform or get left behind.",
+    "Clock’s running for {duration}. Show me what that keyboard is for.",
+    "{duration}-minute sprint started. Don’t waste the window. Write dirty and fast.",
+    "Timer set for {duration}. Get to work, slut.",
+    "{duration} minutes of pressure. Prove you can take it.",
+    "Sprint live. {duration} minutes. No mercy, just output.",
+    "{duration} minutes. Make them count or get exposed.",
+    "Clock’s live for {duration}. Write like you belong to it."
+  ],
+  sprint_warning: [
+    "Five minutes left. Finish strong and get ready to drop that !wc.",
+    "Last five. Lock in, finish the thought, prep the word count.",
+    "Five minutes remaining. No more stalling. Get the words out.",
+    "Clock’s almost dead. Five minutes. Make them count and stand by for !wc.",
+    "Five left. Push the last of it and be ready to report.",
+    "Final five. Don’t choke now. Finish and prep !wc.",
+    "Five minutes. Bleed the last words out and stand ready.",
+    "Last stretch. Five minutes. Don’t waste them."
+  ],
+  sprint_end_empty: [
+    "Sprint over. Zero words from anyone. Embarrassing. Try harder next time.",
+    "Timer hit zero and the log is empty. Pathetic group performance.",
+    "Sprint ended with nothing. Silence is loud and unflattering right now.",
+    "No one logged a single word. That’s a special kind of failure.",
+    "Empty sprint. You all just sat there. Weak.",
+    "Zero across the board. I’m not impressed. Do better.",
+    "Nothing. Absolute nothing. Disappointing.",
+    "Empty. You wasted the window. Fix it next time."
+  ],
+  sprint_end_win: [
+    "Sprint closed. {totalWords} words from {participantCount} of you. Not bad at all.",
+    "Timer’s done. Group pulled {totalWords} across {participantCount} writers. Solid work.",
+    "Sprint complete. {totalWords} total from {participantCount} warm bodies. Keep that energy.",
+    "Done. {totalWords} words banked by {participantCount} participants. You actually showed up.",
+    "Sprint finished. {totalWords} from {participantCount}. You earned the praise this time.",
+    "Group total: {totalWords} from {participantCount}. Filthy little collective win.",
+    "You managed {totalWords} between {participantCount}. Good. Stay useful.",
+    "Sprint ends on {totalWords} from {participantCount}. I’m almost proud."
+  ],
+  cancel_early: [
+    "Sprint cancelled before it even started. Cute. Don’t tease the group next time.",
+    "Called off immediately. Weak. Next time mean it when you start one.",
+    "Cancelled right out of the gate. Save the drama for the page.",
+    "Early cancel. You got cold feet already? Pathetic.",
+    "Aborted before the first word. Don’t start what you won’t finish.",
+    "Cancelled early. Soft. Don’t waste my time like that again."
+  ],
+  cancel_late: [
+    "Sprint cancelled mid-way. Save whatever you wrote with !log before it vanishes.",
+    "Called off halfway. Log your words now or lose them. Don’t be stupid.",
+    "Mid-sprint cancel. Hit !log with whatever you’ve got before it’s gone.",
+    "Cancelled late. Don’t let the words die. Use !log right now.",
+    "Halfway abort. Save the work with !log or it never happened.",
+    "Late cancel. Log it or lose it. Your choice."
+  ],
+  duel_start: [
+    "1v1 duel live for {duration} minutes. One of you is going to lose. Write.",
+    "Duel started. {duration} minutes. Prove who’s hungrier.",
+    "{duration}-minute duel is on. No mercy, just word counts.",
+    "Head-to-head for {duration}. Let’s see who actually performs.",
+    "Duel clock running for {duration}. One of you is getting owned.",
+    "{duration} minutes. Make the other one regret accepting.",
+    "Duel live for {duration}. Someone’s about to get used.",
+    "{duration} minutes of pure competition. Don’t choke."
+  ],
+  duel_tie: [
+    "Exact tie. Neither of you could finish the other. Cute.",
+    "Dead even. You’re both the same amount of competitive and needy.",
+    "Perfect tie. No winner, just two writers who matched each other’s energy.",
+    "Tied. Neither of you dominated. Try harder next time.",
+    "Even score. You’re both equally desperate. Adorable.",
+    "Tie. No one got owned. Disappointing."
+  ],
+  duel_close: [
+    "Won by only {margin} words. That was uncomfortably close. Enjoy the sweat.",
+    "Margin of {margin}. Almost a draw. You barely earned it.",
+    "Squeaked out by {margin} words. Heartbeat finish. Filthy little victory.",
+    "Close win by {margin}. You almost lost. Don’t get cocky.",
+    "Only {margin} words apart. That was messy and hot.",
+    "Barely {margin}. You got lucky. Next time dominate properly."
+  ],
+  duel_clean: [
+    "Clean win by {margin} words. You handled business without drama.",
+    "Took it by {margin}. Solid, decisive, and a little mean. Good.",
+    "Margin of {margin}. Clear victory. The other one just wasn’t enough today.",
+    "Clean {margin}-word win. You made it look easy. Hot.",
+    "Decisive by {margin}. No questions left. You owned it.",
+    "Clean {margin}. You used them. Good."
+  ],
+  duel_blowout: [
+    "Absolute blowout. {margin} words difference. You demolished them.",
+    "Won by {margin}. That wasn’t a duel, that was a public service announcement.",
+    "Margin of {margin}. Embarrassing for them, hot for you. Keep that energy.",
+    "You crushed them by {margin}. Brutal and beautiful.",
+    "Blowout of {margin} words. They never stood a chance against you.",
+    "You destroyed them by {margin}. Filthy dominance. Keep it."
+  ],
+  fish_cast: [
+    "Line’s in the water. Someone bite with !bite if you’re brave enough.",
+    "Fishing challenge cast. Who’s hungry enough to take the bait?",
+    "Challenge dropped. Type !bite if you want to get caught.",
+    "Hook is set. !bite if you’re ready to get reeled in.",
+    "Casting. Who’s the first to bite and risk it?",
+    "Line out. Bite if you want to get used."
+  ],
+  fish_bite: [
+    "They bit. Challenge accepted. Now go make it hurt.",
+    "Bite registered. The hook is set. Write like you mean it.",
+    "Accepted. No backing out now. Show them what you’ve got.",
+    "They took the bait. Time to pull hard.",
+    "Bite confirmed. Now perform or get embarrassed.",
+    "They bit. Now own them."
+  ],
+  pomo_start: [
+    "Pomodoro session live. {rounds} rounds. Focus up and earn every break.",
+    "{rounds} pomodoros queued. Time to work in dirty little bursts.",
+    "Multi-round pomodoro started: {rounds}. Stay locked in.",
+    "{rounds} rounds of focused filth. Don’t break early.",
+    "Pomodoro train of {rounds}. Ride it all the way.",
+    "{rounds} rounds. Stay owned for the full set."
+  ],
+  goal_crush: [
+    "Personal goal crushed. You actually did the thing. Disgustingly proud of you.",
+    "Goal completed. Look at you keeping promises to yourself. Hot.",
+    "You hit the target. No excuses, just delivery. Good little writer.",
+    "Goal smashed. You earned every filthy bit of praise for this.",
+    "Target hit. You’re learning how to finish what you start. Keep it up.",
+    "You finished it. Good girl. I’m proud of this version of you."
+  ]
 };
 
 const SPICY_COMBO_BANKS = {
-    log_tiny: {
-        openers: [
-            "Cute little warm-up—", "Only crumbs today?—", "Barely a nibble—",
-            "Stubborn little start—", "Sneaking in a quick log—", "Oh, we're teasing now—",
-            "Modest little offering—", "Small effort, big nerve—", "Soft launch on the draft—",
-            "Testing my patience—", "Tiny spark logged—", "Warming up slowly—"
-        ],
-        closers: [
-            "still, good job breaking the blank-page curse.",
-            "fine—you showed up, so you earn *one* reluctant gold star.",
-            "adorable, darling—now come back and give me a real meal.",
-            "at least you obeyed the habit instead of ghosting your draft.",
-            "your streak survives, and I'll hold off on scolding you… for now.",
-            "better {words} real words than staring at the ceiling pretending to plot.",
-            "I'll allow it—just don't act like you're done for the day.",
-            "small steps still count when you actually sit down and behave.",
-            "not enough to brag, just enough to make me smirk.",
-            "keep the doc open—I know you've got more in you than {words} words."
-        ]
-    },
-    log_steady: {
-        openers: [
-            "Look who's behaving—", "Nicely done, darling—", "Clean obedience—",
-            "Now we're talking—", "Smooth work—", "Color me intrigued—",
-            "Zero whining today—", "Sharp little session—", "Look at that poise—",
-            "Impressing me already—", "Deliciously steady—", "Good writer—"
-        ],
-        closers: [
-            "{words} words closer to a finished book—keep that rhythm.",
-            "see how effortless it looks when you stop making excuses?",
-            "your manuscript is eating well today, and I approve.",
-            "I was ready to roast you, and you ruined it with actual discipline.",
-            "clean deposit straight into the word bank—hydrate and stay sharp.",
-            "keep delivering like this and I might run out of sarcastic remarks.",
-            "you really do shine when you lock in and listen.",
-            "another solid brick laid—don't let the momentum cool off.",
-            "focused, composed, and {words} words richer. Very nice.",
-            "your inner critic didn't stand a chance today."
-        ]
-    },
-    log_strong: {
-        openers: [
-            "Absolute show-off—", "Oh, you're cooking now—", "Teacher's pet energy—",
-            "Merciless output—", "Delicious discipline—", "Look at that stamina—",
-            "Pure dominance—", "Feral focus unlocked—", "Heavy hitter alert—",
-            "Trying to earn extra credit—", "Shameless overachiever—", "Dangerous pace—"
-        ],
-        closers: [
-            "{words} words?! Go on, take your praise—you earned every syllable.",
-            "honestly, watching you lock in this hard is unfairly impressive.",
-            "you just made everyone else's excuses look tragic.",
-            "stretch those fingers and drink water—that's an order, darling.",
-            "that's a whole chapter's worth of damage in one gorgeous drop.",
-            "I take back half my teasing—keep working like that!",
-            "your keyboard is begging for mercy and I'm standing here applauding.",
-            "logging {words} words like it's light cardio—ridiculously good.",
-            "writer's block just packed its bags and left the country.",
-            "keep this fire lit and nobody in the group is catching you."
-        ]
-    },
-    log_monster: {
-        openers: [
-            "Indecent numbers—", "Printing-press menace—", "Outrageous stamina—",
-            "Crown-worthy drop—", "Ruthless mastery—", "Unhinged productivity—",
-            "Certified powerhouse—", "Absolute clinic—", "Hall-of-fame arrogance—",
-            "Pure literary chaos—"
-        ],
-        closers: [
-            "{words} words in one go?! Fine—you win, I'm completely speechless.",
-            "rest those wrists and hydrate immediately, you magnificent machine!",
-            "you didn't just obey the grind, you bent it to your will.",
-            "nobody on the leaderboard is resting easy after that drop.",
-            "every single roast I had prepared just evaporated. Bravo, darling.",
-            "that single log just embarrassed half of last week combined.",
-            "take a bow—you've officially earned smug privileges all night.",
-            "pure, unstoppable focus turned into {words} glorious words."
-        ]
-    },
-    log_night: {
-        openers: [
-            "Past curfew again—", "Naughty night owl—", "Midnight mischief—",
-            "After-hours obsession—", "Zero respect for bedtime—", "Late-night brilliance—",
-            "Ghost-hour discipline—", "Moonlight menace—"
-        ],
-        closers: [
-            "{words} words in the dark—dangerously impressive, now go sleep soon.",
-            "I'd scold you for staying up, darling, if the output weren't this good.",
-            "sneaking around after midnight just to feed your draft—love the devotion.",
-            "quiet room, loud plot twists, and {words} fresh words on the page.",
-            "finish that paragraph and hit the pillow before I have to nag you.",
-            "your characters clearly don't follow bedtimes—still, good job!"
-        ]
-    },
-    log_morning: {
-        openers: [
-            "Early-bird overachiever—", "Sunrise smugness—", "Up before the crowd—",
-            "Dawn discipline—", "First-light dominance—", "AM gold-star hunter—",
-            "Morning poise—", "Beat the snooze button—"
-        ],
-        closers: [
-            "{words} words before breakfast? Oh, you *really* want to be my favorite.",
-            "setting the standard while everyone else is still half asleep.",
-            "fresh coffee, fresh prose, zero excuses—gorgeous start to the day.",
-            "you chose your manuscript over morning scrolling—very good writer.",
-            "already {words} words ahead of the room—wear that smirk proudly.",
-            "clean mind, ruthless pace—keep that energy all day!"
-        ]
-    },
-    sprint_start: {
-        openers: [
-            "Eyes on the doc—", "Hands on keys—", "Phones down, darlings—",
-            "Clock's live—", "No whining allowed—", "Time to behave—",
-            "Distractions muted—", "Showtime, writers—"
-        ],
-        closers: [
-            "give me {duration} minutes of pure focus—impress me!",
-            "stop flirting with your outline and write the actual scene.",
-            "no scrolling until the bell rings—I'm watching the clock.",
-            "stack numbers worth bragging about in the next {duration} minutes.",
-            "outrun your inner critic and come back ready to earn praise.",
-            "ugly drafts beat blank pages—now move those fingers!"
-        ]
-    },
-    sprint_end_win: {
-        openers: [
-            "Bell rung—", "Hands off the keys—", "Clean obedience—",
-            "Sprint conquered—", "Delicious round—", "Time's up, darlings—",
-            "Nicely handled—", "Round complete—"
-        ],
-        closers: [
-            "{totalWords} fresh words in the vault—very, very good.",
-            "hydrate, stretch, and enjoy that smug little glow.",
-            "look how well you all perform under a little pressure!",
-            "everybody who logged earned a gold star—ready for round two?",
-            "pure focus from start to finish—almost too good to tease.",
-            "that's how you turn minutes into real chapters—bravo!"
-        ]
-    },
-    duel_start: {
-        openers: [
-            "Gloves off—", "Egos on the line—", "Battle stations—",
-            "1v1 showdown—", "Pens drawn—", "No mercy—"
-        ],
-        closers: [
-            "winner gets praised, runner-up gets teased—go!",
-            "stop talking tough and settle it on the page right now.",
-            "write like your pride for the whole week depends on it!",
-            "let's see who actually thrives under pressure!",
-            "zero distractions—pure word-for-word domination!",
-            "impress me, you two—clock is ticking!"
-        ]
-    },
-    duel_clean: {
-        openers: [
-            "Clean victory—", "Poise and pace—", "Crown claimed—",
-            "Smooth finish—", "Handled with style—", "Well fought—"
-        ],
-        closers: [
-            "faster fingers took the trophy—smirk responsibly!",
-            "both drafts grew heavier, and one ego grew taller.",
-            "who's brave enough to demand a rematch first?",
-            "ruthless focus from start to finish—nicely done!",
-            "bragging rights officially secured—hydrate and reset!",
-            "now THAT is how you close out a rivalry!"
-        ]
-    }
+  log_tiny: {
+    openers: [
+      "Only {words} this time —",
+      "Tiny little {words} logged —",
+      "Barely {words} on the board —",
+      "Such a small drop of {words} —",
+      "Weak haul of {words} —",
+      "Just {words}? Adorable —",
+      "Pathetic {words} today —",
+      "A cute little {words} —",
+      "Almost nothing at {words} —",
+      "Sad little {words} —",
+      "Barely a whisper of {words} —",
+      "Tiny load of {words} —",
+      "Weak little drip of {words} —",
+      "Needy and underwhelming {words} —"
+    ],
+    closers: [
+      "still counts, needy thing.",
+      "I’ll take it anyway.",
+      "at least you showed up.",
+      "keep the streak breathing.",
+      "don’t stop now, slut.",
+      "better than nothing, I guess.",
+      "you’re still useful.",
+      "day continues because of this.",
+      "even the weak ones get credit.",
+      "crawl harder next time.",
+      "I’m watching that streak.",
+      "don’t get shy on me.",
+      "you’re lucky I’m keeping you.",
+      "edge harder next time."
+    ]
+  },
+  log_steady: {
+    openers: [
+      "Solid {words} again —",
+      "Steady {words} on the log —",
+      "Clean {words} delivered —",
+      "Reliable {words} today —",
+      "Quiet {words} put in —",
+      "Consistent {words} again —",
+      "Decent {words} without drama —",
+      "Middle-weight {words} logged —",
+      "Another steady {words} —",
+      "No-flash {words} today —",
+      "Reliable little {words} —",
+      "Quietly productive {words} —",
+      "Consistent and owned {words} —",
+      "Steady little machine {words} —"
+    ],
+    closers: [
+      "you’re doing the work.",
+      "that’s the good kind of boring.",
+      "keep showing up like this.",
+      "I notice the effort.",
+      "filthy little consistency.",
+      "don’t get soft now.",
+      "this is how streaks survive.",
+      "proud of the quiet grind.",
+      "you’re training yourself well.",
+      "stay this reliable for me.",
+      "the quiet ones last longest.",
+      "I like this version of you.",
+      "you’re becoming useful.",
+      "keep feeding me like this."
+    ]
+  },
+  log_strong: {
+    openers: [
+      "Strong {words} dropped —",
+      "Real volume with {words} —",
+      "Proper {words} today —",
+      "You actually delivered {words} —",
+      "Heavy {words} on the board —",
+      "Impressive {words} logged —",
+      "Clean hard {words} —",
+      "Big productive {words} —",
+      "Solid force of {words} —",
+      "You pushed out {words} —",
+      "Real work at {words} —",
+      "Strong and filthy {words} —",
+      "Hard and owned {words} —",
+      "You performed with {words} —"
+    ],
+    closers: [
+      "now that’s more like it.",
+      "you’re starting to look dangerous.",
+      "keep that energy going.",
+      "I can work with this version of you.",
+      "filthy and effective.",
+      "don’t coast after this.",
+      "that’s how you earn praise.",
+      "good little writing machine.",
+      "you’re finally producing.",
+      "keep feeding me numbers like this.",
+      "proud and still calling you a slut.",
+      "this is the version I like.",
+      "you’re earning the right to be mine.",
+      "stay this useful."
+    ]
+  },
+  log_monster: {
+    openers: [
+      "Monster {words} dumped —",
+      "Insane {words} session —",
+      "Absolute unit of {words} —",
+      "You just unleashed {words} —",
+      "Unhinged {words} logged —",
+      "Disgusting volume of {words} —",
+      "Broken {words} numbers —",
+      "Filthy monster haul of {words} —",
+      "You went feral with {words} —",
+      "Unholy {words} dropped —",
+      "Savage {words} session —",
+      "You annihilated with {words} —",
+      "You lost control with {words} —",
+      "Feral and ruined {words} —"
+    ],
+    closers: [
+      "you’re unwell in the best way.",
+      "everyone else looks soft now.",
+      "keep breaking like this.",
+      "I love this version of you.",
+      "don’t ever go quiet after this.",
+      "that’s public service writing.",
+      "you earned every filthy compliment.",
+      "stay this dangerous.",
+      "you’re possessed and I respect it.",
+      "keep being this broken for me.",
+      "that’s not writing, that’s ownership.",
+      "I’m proud and slightly worried.",
+      "you’re ruined in the best way.",
+      "stay this feral under me."
+    ]
+  },
+  log_night: {
+    openers: [
+      "Late-night {words} again —",
+      "Midnight {words} logged —",
+      "Writing in the dark for {words} —",
+      "Nocturnal {words} dropped —",
+      "Desperate late {words} —",
+      "Still going at this hour with {words} —",
+      "Night-shift {words} —",
+      "Can’t-sleep {words} session —",
+      "Dark-hour {words} —",
+      "Restless {words} at this time —",
+      "Night-owl {words} —",
+      "Late and needy with {words} —",
+      "Aching late-night {words} —",
+      "Owned in the dark with {words} —"
+    ],
+    closers: [
+      "you belong to the keyboard right now.",
+      "pathetic and productive. perfect.",
+      "stay up and keep delivering.",
+      "the needy ones write at this hour.",
+      "don’t stop until you’re empty.",
+      "this is the hot kind of insomnia.",
+      "I see you, night freak.",
+      "earn that sleep later.",
+      "the quiet hours suit you.",
+      "keep feeding that late hunger.",
+      "you’re too restless to quit.",
+      "I like you like this.",
+      "you’re mine when the lights are out.",
+      "stay up and stay useful."
+    ]
+  },
+  log_morning: {
+    openers: [
+      "Early {words} already —",
+      "Sunrise {words} logged —",
+      "Morning haul of {words} —",
+      "First-light {words} —",
+      "Ambitious morning {words} —",
+      "Up and writing {words} —",
+      "Day hasn’t started and you’ve got {words} —",
+      "Early bird {words} dropped —",
+      "Dawn {words} already in —",
+      "First thing {words} —",
+      "Morning ambition at {words} —",
+      "Early and already producing {words} —",
+      "Owned before sunrise with {words} —",
+      "Morning and already giving me {words} —"
+    ],
+    closers: [
+      "you’re already ahead. filthy.",
+      "most people are still asleep.",
+      "keep that morning violence going.",
+      "ambitious little slut.",
+      "the day belongs to you already.",
+      "don’t waste the head start.",
+      "I like this version of you.",
+      "start every day like this.",
+      "you’re training yourself hard.",
+      "most of them are still soft.",
+      "earn the rest of the day.",
+      "good girl for starting early.",
+      "you woke up already owned.",
+      "keep starting the day on your knees."
+    ]
+  },
+  sprint_start: {
+    openers: [
+      "Sprint is live for {duration} minutes —",
+      "{duration}-minute window just opened —",
+      "Clock’s running for {duration} —",
+      "Sprint started, {duration} on the clock —",
+      "{duration} minutes of pure pressure —",
+      "Timer set for {duration} —",
+      "Writing window open: {duration} minutes —",
+      "Go time for {duration} —",
+      "{duration} minutes of no excuses —",
+      "Pressure on for {duration} —",
+      "Sprint clock live at {duration} —",
+      "{duration} minutes. Move —",
+      "{duration} minutes of ownership —",
+      "Clock owns you for {duration} —"
+    ],
+    closers: [
+      "earn every word.",
+      "no excuses, just output.",
+      "perform or get left behind.",
+      "show me what that keyboard is for.",
+      "write dirty and fast.",
+      "don’t waste the window.",
+      "time to prove it.",
+      "move, writing whores.",
+      "make the minutes count.",
+      "no holding back now.",
+      "prove you can take the pressure.",
+      "get to work.",
+      "write like you belong to it.",
+      "make them count or get exposed."
+    ]
+  },
+  sprint_end_win: {
+    openers: [
+      "Sprint closed with {totalWords} total —",
+      "Timer’s done, {totalWords} words banked —",
+      "Group pulled {totalWords} —",
+      "Sprint finished at {totalWords} —",
+      "Final tally: {totalWords} —",
+      "You all managed {totalWords} —",
+      "Session ends with {totalWords} —",
+      "Word count locked at {totalWords} —",
+      "Collective {totalWords} secured —",
+      "Group total hits {totalWords} —",
+      "You banked {totalWords} together —",
+      "Sprint ends on {totalWords} —",
+      "You performed for {totalWords} —",
+      "Collective filth of {totalWords} —"
+    ],
+    closers: [
+      "not bad at all.",
+      "you actually showed up.",
+      "keep that energy for next time.",
+      "solid group performance.",
+      "that’s how you do it.",
+      "proud of the collective filth.",
+      "don’t go soft after this.",
+      "good work, the lot of you.",
+      "you earned the praise this round.",
+      "filthy little team effort.",
+      "stay this useful next sprint.",
+      "I’m almost impressed.",
+      "you earned the right to be proud.",
+      "keep feeding the collective."
+    ]
+  },
+  duel_start: {
+    openers: [
+      "1v1 duel is live —",
+      "Head-to-head just started —",
+      "Duel clock is running —",
+      "It’s on. One of you loses —",
+      "Writing duel engaged —",
+      "No mercy match started —",
+      "Face-off begins now —",
+      "Prove who’s hungrier —",
+      "Duel is live. Write —",
+      "One of you is getting owned —",
+      "Head-to-head pressure on —",
+      "Time to settle it —",
+      "Someone’s about to get used —",
+      "Duel owns both of you now —"
+    ],
+    closers: [
+      "write like it matters.",
+      "one of you is going down.",
+      "no holding back.",
+      "show the difference.",
+      "make it hurt.",
+      "earn the win.",
+      "don’t choke.",
+      "perform or get exposed.",
+      "make the other one regret it.",
+      "no soft plays allowed.",
+      "prove the hunger.",
+      "someone’s about to lose.",
+      "write like you mean to own them.",
+      "make them feel it."
+    ]
+  },
+  duel_clean: {
+    openers: [
+      "Clean win delivered —",
+      "You took it clean —",
+      "Decisive victory locked —",
+      "Clear margin, no drama —",
+      "Solid win in the books —",
+      "You handled business —",
+      "No contest in the end —",
+      "Clean and clinical finish —",
+      "You owned it cleanly —",
+      "Decisive and cold —",
+      "No questions left after that —",
+      "Clean dominance shown —",
+      "You used them cleanly —",
+      "Cold and complete win —"
+    ],
+    closers: [
+      "that’s how it’s done.",
+      "the other one just wasn’t enough.",
+      "enjoy the quiet dominance.",
+      "no need to gloat… but you can.",
+      "filthy little victory.",
+      "keep that edge sharp.",
+      "you earned every bit of it.",
+      "next one won’t be this easy.",
+      "you made it look easy.",
+      "cold and effective. hot.",
+      "they never stood a real chance.",
+      "stay this clinical.",
+      "you owned them properly.",
+      "keep using them like that."
+    ]
+  }
 };
 
 const VIBE_POOLS = {
@@ -1004,7 +1208,7 @@ function pickFromBucket(groupId, bucket, vars = {}, mode = 'sassy') {
         const cIdx = idx - direct.length;
         const oIdx = Math.floor(cIdx / combo.closers.length);
         const clIdx = cIdx % combo.closers.length;
-        raw = `${combo.openers[oIdx].replace(/—$/, ' —')} ${combo.closers[clIdx]}`;
+        raw = `${combo.openers[oIdx].replace(/\s*—$/, ' —')} ${combo.closers[clIdx]}`;
     }
     return interpolate(raw, vars);
 }
