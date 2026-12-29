@@ -16,6 +16,7 @@ const userProfileSchema = new mongoose.Schema({
     isInactive:        { type: Boolean,  default: false },
     isArchived:        { type: Boolean,  default: false },
     webPin:            { type: String,   default: null },
+    phoneNumber:       { type: String,   default: null },
     avatar:            { type: String,   default: null },
     bio:               { type: String,   default: '' },
     source:            { type: String,   enum: ['whatsapp', 'app'], default: 'whatsapp' },
@@ -35,6 +36,7 @@ const userProfileSchema = new mongoose.Schema({
 });
 
 userProfileSchema.index({ userId: 1 }, { unique: true });
+userProfileSchema.index({ phoneNumber: 1 });
 userProfileSchema.index({ currentStreak: 1, isArchived: 1 });
 userProfileSchema.index({ 'appTokens.tokenHash': 1 });
 

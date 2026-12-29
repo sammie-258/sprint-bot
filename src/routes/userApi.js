@@ -76,18 +76,117 @@ function recordRateHit(map, key, windowMs) {
     }
 }
 
+function escapeRegex(str) {
+    return String(str || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
 function normalizePhoneLookup(rawInput) {
     const raw = String(rawInput || '').trim();
     const digits = raw.includes('@') ? raw.split('@')[0].replace(/\D/g, '') : raw.replace(/\D/g, '');
+    const digitVariants = new Set();
+    if (digits) {
+        digitVariants.add(digits);
+        // Handle local Nigerian 0XXXXXXXXXX <-> 234XXXXXXXXXX seamlessly
+        if (/^0\d{10}$/.test(digits)) {
+            digitVariants.add('234' + digits.slice(1));
+        } else if (/^234\d{10}$/.test(digits)) {
+            digitVariants.add('0' + digits.slice(3));
+        }
+    }
     const candidates = new Set();
     if (raw) candidates.add(raw);
-    if (digits) {
-        candidates.add(digits);
-        candidates.add(`${digits}@s.whatsapp.net`);
-        candidates.add(`${digits}@lid`);
-        candidates.add(`${digits}@c.us`);
+    for (const d of digitVariants) {
+        candidates.add(d);
+        candidates.add(`${d}@s.whatsapp.net`);
+        candidates.add(`${d}@lid`);
+        candidates.add(`${d}@c.us`);
     }
-    return { digits, candidates: Array.from(candidates) };
+    return {
+        raw,
+        digits,
+        digitVariants: Array.from(digitVariants),
+        candidates: Array.from(candidates)
+    };
+}
+
+async function resolveProfileByIdentifier(rawInput, appState, optionalPin = null) {
+    const { raw, digits, digitVariants, candidates } = normalizePhoneLookup(rawInput);
+
+    // 1. Direct lookup by phoneNumber or userId (covers both real phone numbers AND WhatsApp @lid UIDs)
+    if (candidates.length > 0) {
+        const direct = await UserProfile.findOne({
+            $or: [
+                ...(digitVariants.length ? [{ phoneNumber: { $in: digitVariants } }] : []),
+                { userId: { $in: candidates } }
+            ]
+        });
+        if (direct) return direct;
+    }
+
+    // 2. Check in-memory LID <-> Phone map (populated from WhatsApp group metadata)
+    const lidPhoneMap = appState?.lidPhoneMap;
+    if (lidPhoneMap && digitVariants.length > 0) {
+        for (const d of digitVariants) {
+            const mappedLid = lidPhoneMap.get(d);
+            if (mappedLid) {
+                const prof = await UserProfile.findOne({ userId: mappedLid });
+                if (prof) {
+                    if (!prof.phoneNumber) {
+                        prof.phoneNumber = d;
+                        await prof.save().catch(() => {});
+                    }
+                    return prof;
+                }
+            }
+        }
+    }
+
+    // 3. Live WhatsApp group participant fallback (extracts LID from real phone number on demand)
+    if (digitVariants.length > 0 && appState?.sock && appState?.isConnected) {
+        try {
+            const groups = await appState.sock.groupFetchAllParticipating();
+            const wanted = new Set(digitVariants);
+            let matchedLid = null;
+            let matchedPhone = null;
+
+            for (const data of Object.values(groups || {})) {
+                for (const p of (data.participants || [])) {
+                    const lid = p.lid || (p.id && p.id.endsWith('@lid') ? p.id : null);
+                    const pnJid = p.jid || p.phoneNumber || (p.id && p.id.endsWith('@s.whatsapp.net') ? p.id : null);
+                    if (lid && pnJid) {
+                        const pnDigits = String(pnJid).split('@')[0].split(':')[0].replace(/\D/g, '');
+                        if (lidPhoneMap && pnDigits.length >= 7) lidPhoneMap.set(pnDigits, lid);
+                        if (wanted.has(pnDigits)) {
+                            matchedLid = lid;
+                            matchedPhone = pnDigits;
+                        }
+                    }
+                }
+            }
+
+            if (matchedLid) {
+                const prof = await UserProfile.findOne({ userId: matchedLid });
+                if (prof) {
+                    prof.phoneNumber = matchedPhone;
+                    await prof.save().catch(() => {});
+                    return prof;
+                }
+            }
+        } catch (e) {
+            console.log('⚠️ Live LID lookup skipped:', e.message);
+        }
+    }
+
+    // 4. Display Name + PIN fallback (for login when WhatsApp hides phone number behind @lid)
+    if (optionalPin && raw.length >= 2) {
+        const nameMatches = await UserProfile.find({
+            name: { $regex: `^${escapeRegex(raw)}$`, $options: 'i' },
+            webPin: optionalPin
+        }).limit(2);
+        if (nameMatches.length === 1) return nameMatches[0];
+    }
+
+    return null;
 }
 
 async function checkActiveBan(userId) {
@@ -201,7 +300,8 @@ async function buildUserPayload(profile) {
 
     return {
         userId: profile.userId,
-        phone: profile.userId.split('@')[0],
+        phone: profile.phoneNumber || profile.userId.split('@')[0],
+        writerId: profile.userId.split('@')[0],
         name: profile.name || profile.userId.split('@')[0],
         bio: profile.bio || '',
         avatar: profile.avatar || null,
@@ -355,31 +455,34 @@ module.exports = function (appState) {
         });
     });
 
-    // ── PUBLIC: LOGIN (EXISTING WRITER WITH PHONE + 4-DIGIT PIN) ────────────
+    // ── PUBLIC: LOGIN (EXISTING WRITER WITH PHONE, WRITER ID, OR NAME + 4-DIGIT PIN) ──
     router.post('/api/user/login', async (req, res) => {
         try {
             const { phone, pin, deviceName } = req.body || {};
-            const { digits, candidates } = normalizePhoneLookup(phone);
+            const rawInput = String(phone || '').trim();
+            const { digits } = normalizePhoneLookup(rawInput);
             const cleanPin = String(pin || '').trim();
 
-            if (!digits || digits.length < 7 || digits.length > 15) {
-                return res.status(400).json({ error: 'Enter a valid phone number with country code (e.g. 2348012345678).' });
+            if (!rawInput || rawInput.length < 2) {
+                return res.status(400).json({ error: 'Enter your phone number, Writer ID (from !profile), or display name.' });
             }
             if (!/^\d{4}$/.test(cleanPin)) {
                 return res.status(400).json({ error: 'Enter your 4-digit PIN.' });
             }
 
             const ip = getClientIp(req);
-            const rateKey = `${ip}:${digits}`;
+            const rateKey = `${ip}:${digits || rawInput.toLowerCase()}`;
             const rate = checkRateBucket(loginAttempts, rateKey, 8, 15 * 60 * 1000);
             if (!rate.allowed) {
                 return res.status(429).json({ error: `Too many failed attempts. Try again in ${Math.ceil(rate.retryAfterSec / 60)} minute(s).` });
             }
 
-            const profile = await UserProfile.findOne({ userId: { $in: candidates } });
+            const profile = await resolveProfileByIdentifier(rawInput, appState, cleanPin);
             if (!profile) {
                 recordRateHit(loginAttempts, rateKey, 15 * 60 * 1000);
-                return res.status(404).json({ error: 'No writer account found for this phone number. Use Sign Up if you are new!' });
+                return res.status(404).json({
+                    error: 'No writer account found for that phone number. Try your Writer ID (the number at the end of your !profile link) or your Display Name — or use Create Account if you are new!'
+                });
             }
             if (profile.isArchived) {
                 return res.status(403).json({ error: 'This account is archived. Please contact admin.' });
@@ -449,7 +552,7 @@ module.exports = function (appState) {
                 return res.status(429).json({ error: 'Too many signups from this network. Please try again later.' });
             }
 
-            const existing = await UserProfile.findOne({ userId: { $in: candidates } });
+            const existing = await resolveProfileByIdentifier(phone, appState);
             if (existing) {
                 return res.status(409).json({
                     error: 'An account already exists for this phone number! Please switch to Sign In and enter your 4-digit PIN (ask admin if you need your PIN).'
@@ -458,12 +561,14 @@ module.exports = function (appState) {
 
             recordRateHit(registerAttempts, ip, 60 * 60 * 1000);
 
+            const normalizedDigits = /^0\d{10}$/.test(digits) ? ('234' + digits.slice(1)) : digits;
             const token = generateSessionToken();
             const tokenHash = hashToken(token);
-            const newUserId = `${digits}@s.whatsapp.net`;
+            const newUserId = `${normalizedDigits}@s.whatsapp.net`;
 
             const profile = await UserProfile.create({
                 userId: newUserId,
+                phoneNumber: normalizedDigits,
                 name: cleanName,
                 webPin: cleanPin,
                 source: 'app',

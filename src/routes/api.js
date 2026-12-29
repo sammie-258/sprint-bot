@@ -100,11 +100,19 @@ router.get('/admin/*path', (req, res) => {
 router.get('/profile/:userId', async (req, res) => {
     try {
         const { userId } = req.params;
+        const cleanDigits = String(userId).split('@')[0].replace(/\D/g, '');
         const potentialJids = [
+            userId,
             userId.includes('@') ? userId : userId + '@s.whatsapp.net',
-            userId.includes('@') ? userId : userId + '@lid'
+            userId.includes('@') ? userId : userId + '@lid',
+            userId.includes('@') ? userId : userId + '@c.us'
         ];
-        const profile = await UserProfile.findOne({ userId: { $in: potentialJids } });
+        const profile = await UserProfile.findOne({
+            $or: [
+                { userId: { $in: potentialJids } },
+                ...(cleanDigits.length >= 7 ? [{ phoneNumber: cleanDigits }] : [])
+            ]
+        });
         if (!profile) return res.status(404).send(`<h1>Profile Not Found</h1>`);
 
         const rank      = getRank(profile.totalWordsAllTime);

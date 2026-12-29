@@ -158,6 +158,15 @@ module.exports = async function(m, appState) {
                     return;
                 }
 
+                // Auto-capture real phone number for @lid accounts whenever Baileys supplies it
+                const altPhoneJid = msg.key.participantPn || msg.key.participantAlt || (senderId.endsWith('@s.whatsapp.net') ? senderId : null);
+                if (senderProfile && altPhoneJid) {
+                    const pnDigits = String(altPhoneJid).split('@')[0].split(':')[0].replace(/\D/g, '');
+                    if (pnDigits.length >= 7 && senderProfile.phoneNumber !== pnDigits) {
+                        UserProfile.updateOne({ _id: senderProfile._id }, { $set: { phoneNumber: pnDigits } }).catch(() => {});
+                    }
+                }
+
                 const isOwner = senderId.includes(OWNER_NUMBER);
 
                 // Rate limit (actual commands only — never burns quota on normal group chat!)
@@ -987,9 +996,25 @@ module.exports = async function(m, appState) {
                 if (command === "!myname") {
                     const n = args.slice(1).join(" ");
                     if (!n) return sock.sendMessage(chatId, { text: "❌ Use: `!myname Sam`" }, { quoted: msg });
+                    await UserProfile.findOneAndUpdate({ userId: senderId }, { name: n });
                     await DailyStats.updateMany({ userId: senderId }, { name: n });
                     await PersonalGoal.updateMany({ userId: senderId }, { name: n });
                     return sock.sendMessage(chatId, { text: `✅ Name updated to: *${n}*` }, { quoted: msg });
+                }
+
+                // ── !LINKPHONE ──────────────────────────────────────────────────────
+                if (command === "!linkphone") {
+                    let rawDigits = (args[1] || '').replace(/\D/g, '');
+                    if (/^0\d{10}$/.test(rawDigits)) rawDigits = '234' + rawDigits.slice(1);
+                    if (rawDigits.length < 7 || rawDigits.length > 15) {
+                        return sock.sendMessage(chatId, { text: "❌ Use: `!linkphone 2348012345678` (include country code)" }, { quoted: msg });
+                    }
+                    await UserProfile.findOneAndUpdate(
+                        { userId: senderId },
+                        { $set: { phoneNumber: rawDigits } },
+                        { upsert: true }
+                    );
+                    return sock.sendMessage(chatId, { text: `✅ Linked phone *${rawDigits}* to your SprintBot profile! You can now sign into the SprintBot app with this number + your 4-digit PIN.` }, { quoted: msg });
                 }
 
                 // ── !PROFILE ────────────────────────────────────────────────────────

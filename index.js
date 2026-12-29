@@ -52,6 +52,7 @@ let sock          = null;
 let clearAuthSession = null;
 let maintenanceMode = false;
 let groupCache    = {};
+let lidPhoneMap   = new Map(); // phoneDigits -> lidJid (auto-populated from WhatsApp group metadata)
 let lastCacheUpdate = 0;
 let lastDailyRunDate = "";
 
@@ -150,6 +151,7 @@ const updateGroupCache = async (force = false) => {
     if (force && sock && isConnected) {
         try {
             const groups = await sock.groupFetchAllParticipating();
+            const phoneToLidPairs = new Map();
             for (const [jid, data] of Object.entries(groups)) {
                 groupCache[jid] = { subject: data.subject, size: data.participants?.length || 0 };
                 await GroupMeta.updateOne(
@@ -157,6 +159,31 @@ const updateGroupCache = async (force = false) => {
                     { $set: { subject: data.subject, size: data.participants?.length || 0, lastActive: Date.now() } },
                     { upsert: true }
                 );
+                // Extract LID <-> real phone number mappings from group participants
+                for (const p of (data.participants || [])) {
+                    const lid = p.lid || (p.id && p.id.endsWith('@lid') ? p.id : null);
+                    const pnJid = p.jid || p.phoneNumber || (p.id && p.id.endsWith('@s.whatsapp.net') ? p.id : null);
+                    if (lid && pnJid) {
+                        const phoneDigits = String(pnJid).split('@')[0].split(':')[0].replace(/\D/g, '');
+                        if (phoneDigits.length >= 7) {
+                            lidPhoneMap.set(phoneDigits, lid);
+                            phoneToLidPairs.set(lid, phoneDigits);
+                        }
+                    }
+                }
+            }
+            if (phoneToLidPairs.size > 0) {
+                const ops = [];
+                for (const [lid, phoneDigits] of phoneToLidPairs.entries()) {
+                    ops.push({
+                        updateOne: {
+                            filter: { userId: lid, phoneNumber: { $ne: phoneDigits } },
+                            update: { $set: { phoneNumber: phoneDigits } }
+                        }
+                    });
+                }
+                const bulkRes = await UserProfile.bulkWrite(ops, { ordered: false }).catch(() => null);
+                console.log(`🔗 Synced ${phoneToLidPairs.size} WhatsApp LID↔Phone mappings (${bulkRes?.modifiedCount || 0} profiles updated).`);
             }
             console.log(`✅ Synced ${Object.keys(groups).length} groups to DB.`);
         } catch (e) { console.log("⚠️ Cache update paused:", e.message); }
@@ -203,6 +230,7 @@ const sharedAppState = {
     get activePomodoros() { return activePomodoros; },
     get recentActivity() { return recentActivity; },
     get groupCache() { return groupCache; },
+    get lidPhoneMap() { return lidPhoneMap; },
     pushActivity,
     updateGroupCache,
     clearAuthSession: async () => {

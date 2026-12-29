@@ -297,6 +297,7 @@ const calculateUserWrapped = async (userId, targetYear = null) => {
     const isAllTime = targetYear === 'all';
 
     const baseId = userId.includes('@') ? userId.split('@')[0] : userId;
+    const cleanDigits = baseId.replace(/\D/g, '');
     const potentialJids = [
         userId,
         baseId,
@@ -304,7 +305,12 @@ const calculateUserWrapped = async (userId, targetYear = null) => {
         userId.includes('@') ? userId : userId + '@lid',
         userId.includes('@') ? userId : userId + '@c.us'
     ];
-    const profile = await UserProfile.findOne({ userId: { $in: potentialJids } });
+    const profile = await UserProfile.findOne({
+        $or: [
+            { userId: { $in: potentialJids } },
+            ...(cleanDigits.length >= 7 ? [{ phoneNumber: cleanDigits }] : [])
+        ]
+    });
     const resolvedUserId = profile ? profile.userId : (userId.includes('@') ? userId : userId + '@s.whatsapp.net');
     const allUserIds = [...new Set([resolvedUserId, ...potentialJids])];
 
