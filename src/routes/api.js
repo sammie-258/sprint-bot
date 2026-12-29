@@ -78,6 +78,14 @@ router.get('/sprint-bot-dashboard', (req, res) => {
     res.sendFile(path.join(__dirname, '../../sprint-bot-dashboard (2)'));
 });
 
+router.get('/download', (req, res) => {
+    res.setHeader('Content-Type', 'text/html');
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+    res.sendFile(path.join(__dirname, '../../download.html'));
+});
+
+router.get('/app', (req, res) => res.redirect('/download'));
+
 router.get('/sprint-bot-admin', (req, res) => {
     res.setHeader('Content-Type', 'text/html');
     res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');

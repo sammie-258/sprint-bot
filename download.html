@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Download SprintBot for Android — Your Writing Companion</title>
+    <meta name="description" content="Log words, protect your streak, run solo writing sprints, set goals, and get instant reminders — synced directly with Sprint Bot.">
+    <meta name="theme-color" content="#060b12">
+
+    <!-- Rich WhatsApp / Social Link Preview -->
+    <meta property="og:title" content="SprintBot for Android — Your Writing Companion ✍️🔥">
+    <meta property="og:description" content="Track words, streaks, goals, badges & solo sprints anytime — synced live with Sprint Bot.">
+    <meta property="og:type" content="website">
+
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🏃</text></svg>">
+
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        display: ['Syne', 'sans-serif'],
+                        sans: ['Plus Jakarta Sans', 'sans-serif'],
+                        mono: ['DM Mono', 'monospace']
+                    },
+                    colors: {
+                        sb: {
+                            bg: '#060b12',
+                            card: '#0d1425',
+                            accent: '#22d3a0',
+                            indigo: '#6366f1',
+                            amber: '#f59e0b'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <link href="https://fonts.googleapis.com/css2?family=Syne:wght@700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" rel="stylesheet">
+
+    <style>
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            overflow-x: hidden;
+        }
+        .dark body, body.dark-bg {
+            background-color: #060b12;
+        }
+        .glass {
+            background: rgba(255, 255, 255, 0.78);
+            backdrop-filter: blur(18px);
+            -webkit-backdrop-filter: blur(18px);
+            border: 1px solid rgba(15, 23, 42, 0.08);
+        }
+        .dark .glass {
+            background: rgba(13, 20, 37, 0.75);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+        }
+        .glow-btn {
+            background: linear-gradient(135deg, #22d3a0 0%, #0d9488 100%);
+            box-shadow: 0 12px 32px -6px rgba(34, 211, 160, 0.45);
+        }
+        .glow-btn:hover {
+            box-shadow: 0 16px 38px -6px rgba(34, 211, 160, 0.65);
+            transform: translateY(-2px);
+        }
+        .phone-frame {
+            background: linear-gradient(180deg, #111b30 0%, #060b12 100%);
+            box-shadow: 0 30px 70px -15px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(255, 255, 255, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.15);
+        }
+        .text-grad {
+            background: linear-gradient(135deg, #22d3a0 0%, #6366f1 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        @keyframes floatY {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-8px); }
+        }
+        .float-slow { animation: floatY 5.5s ease-in-out infinite; }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-[#060b12] dark:text-slate-100 min-h-screen transition-colors duration-300 relative">
+
+    <!-- Ambient Background Glows -->
+    <div class="fixed inset-0 -z-10 overflow-hidden pointer-events-none">
+        <div class="absolute -top-24 left-1/4 w-[28rem] h-[28rem] rounded-full bg-emerald-400/20 dark:bg-emerald-500/10 blur-3xl"></div>
+        <div class="absolute top-1/3 -right-24 w-[26rem] h-[26rem] rounded-full bg-indigo-400/20 dark:bg-indigo-500/10 blur-3xl"></div>
+        <div class="absolute bottom-0 left-1/3 w-[24rem] h-[24rem] rounded-full bg-teal-400/15 dark:bg-teal-500/10 blur-3xl"></div>
+    </div>
+
+    <!-- Navbar -->
+    <nav class="sticky top-0 z-40 glass border-x-0 border-t-0">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 py-3.5 flex items-center justify-between">
+            <a href="/sprint-bot-dashboard" class="flex items-center gap-3 group">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-[#22d3a0] to-[#6366f1] p-0.5 shadow-lg shadow-emerald-500/20">
+                    <div class="w-full h-full rounded-[10px] bg-[#060b12] flex items-center justify-center text-[#22d3a0] text-lg">
+                        <i class="fas fa-running"></i>
+                    </div>
+                </div>
+                <div>
+                    <div class="font-display font-extrabold text-lg leading-none tracking-tight">SprintBot</div>
+                    <div class="text-[10px] font-bold uppercase tracking-widest text-emerald-600 dark:text-[#22d3a0] mt-0.5">Android App</div>
+                </div>
+            </a>
+
+            <div class="flex items-center gap-2.5">
+                <a href="/sprint-bot-dashboard" class="px-3.5 py-2 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-white/10 transition flex items-center gap-1.5">
+                    <i class="fas fa-chart-simple text-emerald-500"></i>
+                    <span class="hidden sm:inline">Live Dashboard</span>
+                </a>
+                <button id="theme-toggle" onclick="toggleTheme()" class="w-9 h-9 rounded-xl flex items-center justify-center bg-slate-200/70 dark:bg-white/5 border border-slate-300/60 dark:border-white/10 text-slate-700 dark:text-amber-400 hover:scale-105 transition" title="Toggle Theme">
+                    <i id="theme-icon" class="fas fa-sun text-sm"></i>
+                </button>
+            </div>
+        </div>
+    </nav>
+
+    <main class="max-w-6xl mx-auto px-4 sm:px-6 pt-10 pb-20 space-y-20">
+
+        <!-- HERO SECTION -->
+        <section class="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
+            <!-- Left Copy & CTA -->
+            <div class="lg:col-span-7 space-y-6 text-center lg:text-left">
+                <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-bold bg-emerald-500/10 text-emerald-700 dark:text-[#22d3a0] border border-emerald-500/25">
+                    <span id="status-dot" class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+                    <span id="status-pill">Android Beta • Final Testing</span>
+                </div>
+
+                <h1 class="font-display text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight leading-[1.08]">
+                    Write without distractions.<br>
+                    <span class="text-grad">Sync every word.</span>
+                </h1>
+
+                <p class="text-slate-600 dark:text-slate-300 text-base sm:text-lg max-w-xl mx-auto lg:mx-0 leading-relaxed">
+                    Meet <b>SprintBot for Android</b> — your dedicated writing companion. Log words, run solo sprints &amp; Pomodoros, guard your streak, crush goals, and get instant reminders even when you take a break from WhatsApp.
+                </p>
+
+                <!-- Download Action Area (Auto-switches when APP_APK_URL is set on Render) -->
+                <div class="pt-2 space-y-4">
+                    <!-- State A: Coming Soon / Testing -->
+                    <div id="cta-coming-soon" class="flex flex-col sm:flex-row items-center justify-center lg:justify-start gap-3">
+                        <button disabled class="w-full sm:w-auto px-7 py-4 rounded-2xl font-extrabold text-sm bg-slate-200 dark:bg-white/10 text-slate-500 dark:text-slate-300 border border-slate-300 dark:border-white/15 flex items-center justify-center gap-3 cursor-not-allowed">
+                            <i class="fab fa-android text-xl text-emerald-500"></i>
+                            <div class="text-left">
+                                <div class="text-[10px] uppercase tracking-wider opacity-75">In Final Testing</div>
+                                <div class="text-sm font-extrabold">APK Launching Very Soon</div>
+                            </div>
+                        </button>
+                        <a href="#install-guide" class="w-full sm:w-auto px-6 py-4 rounded-2xl text-sm font-bold glass hover:bg-white dark:hover:bg-white/10 transition flex items-center justify-center gap-2">
+                            <i class="fas fa-sparkles text-[#22d3a0]"></i> Preview Features
+                        </a>
+                    </div>
+
+                    <!-- State B: Live APK Download -->
+                    <div id="cta-live" class="hidden flex flex-col sm:flex-row items-center justify-center lg:justify-start gap-3">
+                        <a id="apk-download-btn" href="#" download class="w-full sm:w-auto glow-btn text-[#041410] px-7 py-4 rounded-2xl font-extrabold text-sm transition-all flex items-center justify-center gap-3">
+                            <i class="fab fa-android text-2xl"></i>
+                            <div class="text-left">
+                                <div class="text-[10px] uppercase tracking-wider font-bold opacity-80">Direct Android APK</div>
+                                <div class="text-base font-extrabold leading-tight">Download SprintBot <span id="btn-version">v1.0.0</span></div>
+                            </div>
+                            <i class="fas fa-arrow-down-to-line ml-1"></i>
+                        </a>
+                        <a href="#install-guide" class="w-full sm:w-auto px-6 py-4 rounded-2xl text-sm font-bold glass hover:bg-white dark:hover:bg-white/10 transition flex items-center justify-center gap-2">
+                            <i class="fas fa-circle-question text-indigo-400"></i> How to Install
+                        </a>
+                    </div>
+
+                    <!-- Meta Strip -->
+                    <div class="flex flex-wrap items-center justify-center lg:justify-start gap-x-5 gap-y-2 text-xs text-slate-500 dark:text-slate-400 font-medium">
+                        <span class="flex items-center gap-1.5"><i class="fab fa-android text-emerald-500"></i> <span id="meta-android">Android 8.0+</span></span>
+                        <span class="flex items-center gap-1.5"><i class="fas fa-tag text-indigo-400"></i> <span id="meta-version">v1.0.0</span></span>
+                        <span class="flex items-center gap-1.5"><i class="fas fa-weight-hanging text-amber-400"></i> <span id="meta-size">~12 MB</span></span>
+                        <span class="flex items-center gap-1.5"><i class="fas fa-shield-check text-emerald-500"></i> Free &amp; Official</span>
+                    </div>
+
+                    <!-- Release Notes Pill -->
+                    <div id="release-notes-box" class="hidden max-w-xl mx-auto lg:mx-0 glass rounded-2xl p-3.5 text-left text-xs text-slate-600 dark:text-slate-300 flex items-start gap-2.5">
+                        <i class="fas fa-bullhorn text-[#22d3a0] mt-0.5 shrink-0"></i>
+                        <div>
+                            <span class="font-bold text-slate-800 dark:text-white">What's New:</span>
+                            <span id="release-notes-text"></span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Live Community Social Proof (from /api/stats) -->
+                <div class="pt-4 grid grid-cols-3 gap-3 max-w-md mx-auto lg:mx-0">
+                    <div class="glass rounded-2xl p-3.5 text-center">
+                        <div id="stat-words" class="font-display font-extrabold text-xl text-slate-900 dark:text-white">—</div>
+                        <div class="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mt-0.5">Words Logged</div>
+                    </div>
+                    <div class="glass rounded-2xl p-3.5 text-center">
+                        <div id="stat-writers" class="font-display font-extrabold text-xl text-emerald-600 dark:text-[#22d3a0]">—</div>
+                        <div class="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mt-0.5">Writers</div>
+                    </div>
+                    <div class="glass rounded-2xl p-3.5 text-center">
+                        <div id="stat-groups" class="font-display font-extrabold text-xl text-indigo-600 dark:text-indigo-400">—</div>
+                        <div class="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mt-0.5">Writing Groups</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right Interactive Phone Mockup -->
+            <div class="lg:col-span-5 flex justify-center">
+                <div class="float-slow w-[290px] sm:w-[315px] rounded-[42px] p-3.5 phone-frame text-white relative">
+                    <!-- Top Speaker Notch -->
+                    <div class="w-24 h-5 bg-black rounded-full mx-auto mb-4 flex items-center justify-center">
+                        <div class="w-2 h-2 rounded-full bg-slate-800 ml-10"></div>
+                    </div>
+
+                    <!-- App Screen Content -->
+                    <div class="space-y-3.5 px-1 pb-2">
+                        <!-- Profile Row -->
+                        <div class="flex items-center justify-between">
+                            <div class="flex items-center gap-2.5">
+                                <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-[#22d3a0] to-[#6366f1] flex items-center justify-center font-display font-extrabold text-sm text-[#060b12]">
+                                    S
+                                </div>
+                                <div>
+                                    <div class="text-xs font-bold leading-tight">Writer Mode</div>
+                                    <div class="text-[10px] text-[#22d3a0] font-bold uppercase tracking-wider">👑 Prolific Writer</div>
+                                </div>
+                            </div>
+                            <div class="w-8 h-8 rounded-xl bg-white/5 border border-white/10 flex items-center justify-center text-slate-300 relative">
+                                <i class="fas fa-bell text-xs"></i>
+                                <span class="w-2 h-2 rounded-full bg-[#22d3a0] absolute top-1.5 right-1.5"></span>
+                            </div>
+                        </div>
+
+                        <!-- Stat Cards -->
+                        <div class="grid grid-cols-2 gap-2.5">
+                            <div class="rounded-2xl bg-white/[0.04] border border-white/10 p-3">
+                                <div class="text-[9px] font-bold uppercase tracking-wider text-slate-400">Total Words</div>
+                                <div class="font-display font-extrabold text-lg mt-1">125,400</div>
+                                <div class="text-[10px] text-[#22d3a0] font-mono mt-0.5">+1,850 today</div>
+                            </div>
+                            <div class="rounded-2xl bg-white/[0.04] border border-white/10 p-3">
+                                <div class="text-[9px] font-bold uppercase tracking-wider text-slate-400">Streak</div>
+                                <div class="font-display font-extrabold text-lg text-amber-400 mt-1">14🔥 days</div>
+                                <div class="text-[10px] text-slate-400 font-mono mt-0.5">🛡️ 2 freezes</div>
+                            </div>
+                        </div>
+
+                        <!-- Goal Progress -->
+                        <div class="rounded-2xl bg-white/[0.04] border border-white/10 p-3 space-y-2">
+                            <div class="flex items-center justify-between text-[10px] font-bold">
+                                <span class="text-slate-300">📅 Daily Goal</span>
+                                <span class="text-[#22d3a0] font-mono">1,850 / 2,000</span>
+                            </div>
+                            <div class="h-2 rounded-full bg-white/10 overflow-hidden">
+                                <div class="h-full w-[92%] rounded-full bg-gradient-to-r from-[#22d3a0] to-[#6366f1]"></div>
+                            </div>
+                        </div>
+
+                        <!-- Mini Heatmap -->
+                        <div class="rounded-2xl bg-white/[0.04] border border-white/10 p-3">
+                            <div class="text-[9px] font-bold uppercase tracking-wider text-slate-400 mb-2">35-Day Activity</div>
+                            <div id="mock-heatmap" class="grid grid-cols-7 gap-1.5"></div>
+                        </div>
+
+                        <!-- Log Words CTA -->
+                        <div class="rounded-2xl py-3 px-4 bg-gradient-to-r from-[#22d3a0] to-teal-500 text-[#051813] font-extrabold text-xs text-center shadow-lg shadow-emerald-500/20 flex items-center justify-center gap-2">
+                            <i class="fas fa-plus"></i> Log Words
+                        </div>
+
+                        <!-- Bottom Nav Mock -->
+                        <div class="pt-2 border-t border-white/10 grid grid-cols-5 text-center text-[9px] text-slate-400 font-semibold">
+                            <div class="text-[#22d3a0]"><i class="fas fa-house block text-xs mb-0.5"></i>Home</div>
+                            <div><i class="fas fa-stopwatch block text-xs mb-0.5"></i>Sprint</div>
+                            <div><i class="fas fa-bullseye block text-xs mb-0.5"></i>Goals</div>
+                            <div><i class="fas fa-trophy block text-xs mb-0.5"></i>Ranks</div>
+                            <div><i class="fas fa-user block text-xs mb-0.5"></i>Profile</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- FEATURES GRID -->
+        <section class="space-y-8">
+            <div class="text-center max-w-2xl mx-auto space-y-2">
+                <span class="text-xs font-extrabold uppercase tracking-widest text-emerald-600 dark:text-[#22d3a0]">Everything You Need</span>
+                <h2 class="font-display text-3xl sm:text-4xl font-extrabold">Built for daily momentum</h2>
+                <p class="text-sm text-slate-600 dark:text-slate-400">Everything you already love on WhatsApp — now faster, cleaner, and synced in real time.</p>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+                <div class="glass rounded-3xl p-6 space-y-3 hover:-translate-y-1 transition-transform">
+                    <div class="w-11 h-11 rounded-2xl bg-emerald-500/15 text-emerald-500 dark:text-[#22d3a0] flex items-center justify-center text-lg">
+                        <i class="fas fa-pen-nib"></i>
+                    </div>
+                    <h3 class="font-bold text-base">Instant Word Logging</h3>
+                    <p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">Drop your words in two taps with quick +100 / +500 / +1,000 buttons. Instantly updates your WhatsApp totals, ranks, and badges.</p>
+                </div>
+
+                <div class="glass rounded-3xl p-6 space-y-3 hover:-translate-y-1 transition-transform">
+                    <div class="w-11 h-11 rounded-2xl bg-indigo-500/15 text-indigo-500 dark:text-indigo-400 flex items-center justify-center text-lg">
+                        <i class="fas fa-stopwatch"></i>
+                    </div>
+                    <h3 class="font-bold text-base">Solo Sprints &amp; Pomodoro</h3>
+                    <p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">Run background countdown timers while writing in Google Docs, Wattpad, or Obsidian. Calculates WPM and tracks your personal bests.</p>
+                </div>
+
+                <div class="glass rounded-3xl p-6 space-y-3 hover:-translate-y-1 transition-transform">
+                    <div class="w-11 h-11 rounded-2xl bg-amber-500/15 text-amber-500 dark:text-amber-400 flex items-center justify-center text-lg">
+                        <i class="fas fa-fire"></i>
+                    </div>
+                    <h3 class="font-bold text-base">Streaks, Freezes &amp; Heatmap</h3>
+                    <p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">See your 35-day writing heatmap at a glance, earn streak freezes every 7 days, and apply a freeze directly from the app on busy days.</p>
+                </div>
+
+                <div class="glass rounded-3xl p-6 space-y-3 hover:-translate-y-1 transition-transform">
+                    <div class="w-11 h-11 rounded-2xl bg-purple-500/15 text-purple-500 dark:text-purple-400 flex items-center justify-center text-lg">
+                        <i class="fas fa-bullseye"></i>
+                    </div>
+                    <h3 class="font-bold text-base">Daily, Weekly &amp; Monthly Goals</h3>
+                    <p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">Set custom word targets across Today, Week, Month, or Open novel goals and watch progress bars fill up with milestone celebrations.</p>
+                </div>
+
+                <div class="glass rounded-3xl p-6 space-y-3 hover:-translate-y-1 transition-transform">
+                    <div class="w-11 h-11 rounded-2xl bg-sky-500/15 text-sky-500 dark:text-sky-400 flex items-center justify-center text-lg">
+                        <i class="fas fa-bell"></i>
+                    </div>
+                    <h3 class="font-bold text-base">Smart Push Notifications</h3>
+                    <p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">Get 5 PM &amp; 11 PM streak-saver nudges, custom daily writing reminders, sprint finish alarms, and official community announcements.</p>
+                </div>
+
+                <div class="glass rounded-3xl p-6 space-y-3 hover:-translate-y-1 transition-transform">
+                    <div class="w-11 h-11 rounded-2xl bg-rose-500/15 text-rose-500 dark:text-rose-400 flex items-center justify-center text-lg">
+                        <i class="fas fa-trophy"></i>
+                    </div>
+                    <h3 class="font-bold text-base">Leaderboards, Profile &amp; Widget</h3>
+                    <p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">Customize your name and profile photo, climb 6 community leaderboards, send feedback to admins, and add a Home Screen streak widget.</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- HOW TO INSTALL ON ANDROID -->
+        <section id="install-guide" class="glass rounded-3xl p-6 sm:p-10 space-y-8">
+            <div class="flex flex-col md:flex-row md:items-end justify-between gap-4">
+                <div>
+                    <span class="text-xs font-extrabold uppercase tracking-widest text-emerald-600 dark:text-[#22d3a0]">Quick Setup</span>
+                    <h2 class="font-display text-2xl sm:text-3xl font-extrabold mt-1">How to Install SprintBot on Android</h2>
+                </div>
+                <span class="text-xs text-slate-500 dark:text-slate-400 font-medium">Takes less than 60 seconds</span>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <div class="p-5 rounded-2xl bg-slate-100/80 dark:bg-white/[0.03] border border-slate-200 dark:border-white/5 space-y-2.5">
+                    <div class="w-9 h-9 rounded-xl bg-[#22d3a0]/15 text-emerald-600 dark:text-[#22d3a0] font-display font-extrabold flex items-center justify-center">1</div>
+                    <h3 class="font-bold text-sm">Download the APK</h3>
+                    <p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">Tap the <b>Download SprintBot</b> button above once live. If Chrome says *"File might be harmful"*, tap <b>Download anyway</b> — this is normal for apps outside Play Store.</p>
+                </div>
+
+                <div class="p-5 rounded-2xl bg-slate-100/80 dark:bg-white/[0.03] border border-slate-200 dark:border-white/5 space-y-2.5">
+                    <div class="w-9 h-9 rounded-xl bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 font-display font-extrabold flex items-center justify-center">2</div>
+                    <h3 class="font-bold text-sm">Allow &amp; Install</h3>
+                    <p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">Tap the downloaded file. If prompted, enable <b>"Allow from this source"</b> for your browser, then tap <b>Install</b> and open SprintBot.</p>
+                </div>
+
+                <div class="p-5 rounded-2xl bg-slate-100/80 dark:bg-white/[0.03] border border-slate-200 dark:border-white/5 space-y-2.5">
+                    <div class="w-9 h-9 rounded-xl bg-amber-500/15 text-amber-600 dark:text-amber-400 font-display font-extrabold flex items-center justify-center">3</div>
+                    <h3 class="font-bold text-sm">Sign In or Create Account</h3>
+                    <p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed"><b>Existing WhatsApp writers:</b> tap <b>Sign In</b> with your phone number + 4-digit Web PIN (ask admin for your PIN). <b>New writers:</b> tap <b>Create Account</b>!</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- FAQ & iOS NOTE -->
+        <section class="grid grid-cols-1 md:grid-cols-2 gap-5">
+            <div class="glass rounded-3xl p-6 space-y-2.5">
+                <h3 class="font-bold text-sm flex items-center gap-2">
+                    <i class="fas fa-key text-[#22d3a0]"></i> How do I get my 4-digit PIN?
+                </h3>
+                <p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+                    If you already use Sprint Bot on WhatsApp, message an admin to get your 4-digit Web PIN — all your past words, streaks, ranks, and badges will appear automatically once you sign in. (Tip: if your number isn't found, send <code class="font-mono bg-slate-200 dark:bg-white/10 px-1.5 py-0.5 rounded">!linkphone 234...</code> in your WhatsApp group!)
+                </p>
+            </div>
+
+            <div class="glass rounded-3xl p-6 space-y-2.5">
+                <h3 class="font-bold text-sm flex items-center gap-2">
+                    <i class="fab fa-apple text-slate-400"></i> What about iPhone / iOS?
+                </h3>
+                <p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+                    This first release is for <b>Android devices</b> while we test and scale up. iPhone users can continue logging via WhatsApp and their web profile card — iOS support is on our roadmap!
+                </p>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="border-t border-slate-200 dark:border-white/5 py-8 text-center text-xs text-slate-500 dark:text-slate-400 space-y-1.5">
+        <div class="flex items-center justify-center gap-4 font-bold">
+            <a href="/sprint-bot-dashboard" class="hover:text-[#22d3a0] transition">Live Dashboard</a>
+            <span>•</span>
+            <a href="/download" class="hover:text-[#22d3a0] transition">Android App</a>
+        </div>
+        <p class="opacity-70">SprintBot &copy; 2026 • Built for Writers</p>
+    </footer>
+
+    <script>
+        // Theme Persistence
+        function applyTheme(isDark) {
+            const html = document.documentElement;
+            const icon = document.getElementById('theme-icon');
+            if (isDark) {
+                html.classList.add('dark');
+                if (icon) icon.className = 'fas fa-sun text-sm';
+            } else {
+                html.classList.remove('dark');
+                if (icon) icon.className = 'fas fa-moon text-sm';
+            }
+        }
+        function toggleTheme() {
+            const nextDark = !document.documentElement.classList.contains('dark');
+            applyTheme(nextDark);
+            try { localStorage.setItem('sb-download-theme', nextDark ? 'dark' : 'light'); } catch (e) {}
+        }
+        try {
+            const saved = localStorage.getItem('sb-download-theme');
+            applyTheme(saved ? saved === 'dark' : true);
+        } catch (e) { applyTheme(true); }
+
+        // Populate decorative 35-day heatmap inside phone mockup
+        (function renderMockHeatmap() {
+            const pattern = '11011111110111011110111111011111111';
+            const wrap = document.getElementById('mock-heatmap');
+            if (!wrap) return;
+            wrap.innerHTML = pattern.split('').map(bit =>
+                `<div class="aspect-square rounded-[4px] ${bit === '1' ? 'bg-[#22d3a0] shadow-[0_0_8px_rgba(34,211,160,0.35)]' : 'bg-white/10'}"></div>`
+            ).join('');
+        })();
+
+        // Load Live Release Info from /api/app/version
+        async function loadAppRelease() {
+            try {
+                const res = await fetch('/api/app/version');
+                if (!res.ok) return;
+                const info = await res.json();
+
+                const verLabel = 'v' + (info.latestVersionName || '1.0.0');
+                document.getElementById('meta-version').textContent = verLabel;
+                document.getElementById('meta-size').textContent = info.fileSize || '~12 MB';
+                document.getElementById('meta-android').textContent = info.minAndroid || 'Android 8.0+';
+
+                if (info.releaseNotes) {
+                    document.getElementById('release-notes-text').textContent = info.releaseNotes;
+                    document.getElementById('release-notes-box').classList.remove('hidden');
+                }
+
+                if (info.isAvailable && info.apkUrl) {
+                    document.getElementById('status-dot').className = 'w-2 h-2 rounded-full bg-[#22d3a0] animate-pulse';
+                    document.getElementById('status-pill').textContent = `Official Release • ${verLabel} Available Now`;
+                    document.getElementById('btn-version').textContent = verLabel;
+                    document.getElementById('apk-download-btn').href = info.apkUrl;
+                    document.getElementById('cta-coming-soon').classList.add('hidden');
+                    document.getElementById('cta-live').classList.remove('hidden');
+                }
+            } catch (e) {
+                console.warn('Could not fetch /api/app/version:', e);
+            }
+        }
+
+        // Load Live Community Counts from /api/stats
+        async function loadCommunityStats() {
+            try {
+                const res = await fetch('/api/stats');
+                if (!res.ok) return;
+                const data = await res.json();
+                const words = Number(data.totalWords || 0);
+                const formattedWords = words >= 1000000
+                    ? (words / 1000000).toFixed(1) + 'M+'
+                    : words.toLocaleString();
+                document.getElementById('stat-words').textContent = formattedWords;
+                document.getElementById('stat-writers').textContent = (data.totalWriters || 0).toLocaleString();
+                document.getElementById('stat-groups').textContent = (data.totalGroups || 0).toLocaleString();
+            } catch (e) {}
+        }
+
+        loadAppRelease();
+        loadCommunityStats();
+    </script>
+</body>
+</html>

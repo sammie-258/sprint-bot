@@ -444,12 +444,19 @@ module.exports = function (appState) {
 
     // ── PUBLIC: APP VERSION / SELF-UPDATE CHECK ─────────────────────────────
     router.get('/api/app/version', (req, res) => {
+        const baseUrl = process.env.BASE_URL || process.env.RENDER_EXTERNAL_URL || 'https://sprint-bot-9bll.onrender.com';
+        const apkUrl = (process.env.APP_APK_URL || '').trim() || null;
+        const explicitDownloadUrl = (process.env.APP_DOWNLOAD_URL || '').trim();
         res.json({
             latestVersionCode: parseInt(process.env.APP_LATEST_VERSION_CODE || '1', 10),
             latestVersionName: process.env.APP_LATEST_VERSION_NAME || '1.0.0',
             minSupportedVersionCode: parseInt(process.env.APP_MIN_VERSION_CODE || '1', 10),
-            downloadUrl: process.env.APP_DOWNLOAD_URL || `${process.env.BASE_URL || 'https://sprint-bot-9bll.onrender.com'}/sprint-bot-dashboard`,
-            releaseNotes: process.env.APP_RELEASE_NOTES || 'Initial release of Sprint Bot Writer Companion.',
+            isAvailable: Boolean(apkUrl),
+            apkUrl,
+            fileSize: process.env.APP_APK_SIZE || '~12 MB',
+            minAndroid: process.env.APP_MIN_ANDROID || 'Android 8.0+',
+            downloadUrl: explicitDownloadUrl || apkUrl || `${baseUrl}/download`,
+            releaseNotes: process.env.APP_RELEASE_NOTES || 'Initial release of SprintBot — log words, track streaks, set goals, run solo sprints, and get live push notifications.',
             forceUpdate: process.env.APP_FORCE_UPDATE === 'true',
             fcmEnabled: isFcmConfigured()
         });
