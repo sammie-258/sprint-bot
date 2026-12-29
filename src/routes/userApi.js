@@ -1239,8 +1239,8 @@ module.exports = function (appState) {
             isHost: p.userId === room.hostUserId,
             isMe: p.userId === currentUserId,
             joinedAt: p.joinedAt,
-            words: p.words,
-            wpm: p.wpm || 0,
+            words: typeof p.words === 'number' ? p.words : 0,
+            wpm: typeof p.wpm === 'number' ? p.wpm : 0,
             submitted: !!p.submitted,
             submittedAt: p.submittedAt || null
         }));
@@ -1259,7 +1259,7 @@ module.exports = function (appState) {
                 position += 1;
                 return { ...p, position };
             }
-            return { ...p, position: null };
+            return { ...p, position: 0 };
         });
 
         const totalRoomWords = participants.reduce((sum, p) => sum + (p.submitted ? (p.words || 0) : 0), 0);

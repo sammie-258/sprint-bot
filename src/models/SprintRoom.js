@@ -6,7 +6,7 @@ const roomParticipantSchema = new mongoose.Schema({
     avatar:          { type: String, default: null },
     rank:            { type: String, default: 'Unranked ⚪' },
     joinedAt:        { type: Date,   default: Date.now },
-    words:           { type: Number, default: null },
+    words:           { type: Number, default: 0 },
     wpm:             { type: Number, default: 0 },
     submitted:       { type: Boolean, default: false },
     submittedAt:     { type: Date,   default: null },
