@@ -16,6 +16,24 @@ const personality    = require('../utils/personality');
 const BASE_URL     = process.env.BASE_URL || 'https://sprint-bot-9bll.onrender.com';
 const TIMEZONE     = 'Africa/Lagos';
 const OWNER_NUMBER = process.env.OWNER_NUMBER || '2349019671229';
+const OWNER_LID    = process.env.OWNER_LID || '223733486772376@lid';
+
+async function checkIsGroupAdmin(sock, chatId, senderCandidates) {
+    try {
+        const meta = await sock.groupMetadata(chatId);
+        const participants = meta?.participants || [];
+        return participants.some(p => {
+            if (!p || (p.admin !== 'admin' && p.admin !== 'superadmin')) return false;
+            const ids = [p.id, p.lid, p.jid, p.phoneNumber]
+                .filter(Boolean)
+                .map(v => String(v).split('@')[0].split(':')[0]);
+            return ids.some(id => id && senderCandidates.has(id));
+        });
+    } catch (e) {
+        console.error('Failed to check group admin status:', e.message);
+        return false;
+    }
+}
 
 const MONTH_MAP = {
     jan: { num: '01', name: 'January' },
@@ -167,7 +185,15 @@ module.exports = async function(m, appState) {
                     }
                 }
 
-                const isOwner = senderId.includes(OWNER_NUMBER);
+                const senderCandidates = new Set(
+                    [senderId, altPhoneJid, senderProfile?.phoneNumber]
+                        .filter(Boolean)
+                        .map(v => String(v).split('@')[0].split(':')[0])
+                );
+                const ownerTargets = [OWNER_NUMBER, OWNER_LID]
+                    .filter(Boolean)
+                    .map(v => String(v).split('@')[0].split(':')[0]);
+                const isOwner = ownerTargets.some(t => t && senderCandidates.has(t));
 
                 // Rate limit (actual commands only — never burns quota on normal group chat!)
                 if (!isOwner && !checkRateLimit(senderId)) {
@@ -340,32 +366,53 @@ module.exports = async function(m, appState) {
 *!schedule 20 in 60* → Plan a sprint
 *!schedule pomo 25 5 4 in 30* → Plan a Pomodoro
 *!unschedule* → Cancel plans
-*!vibe on/off* → Toggle bot personality`
+*!vibe sassy/spicy/off* → Set bot vibe (Admins)`
                     }, { quoted: msg });
                 }
 
-                // ── !VIBE (Per-group personality toggle) ────────────────────────────
+                // ── !VIBE (Per-group personality toggle — Group Admins & Bot Admin only) ──
                 if (command === "!vibe") {
                     const sub = args[1]?.toLowerCase();
                     if (!sub || sub === "status") {
-                        const enabled = await personality.isVibeEnabled(chatId);
+                        const mode = await personality.getVibeMode(chatId);
+                        const label = mode === "spicy"
+                            ? "Spicy Coach 🌶️ (PG-16)"
+                            : mode === "sassy"
+                                ? "Sassy Coach 🔥"
+                                : "OFF (Classic Clean)";
                         return sock.sendMessage(chatId, {
-                            text: `🎭 *Group Bot Vibe:* *${enabled ? "ON (Sassy Coach 🔥)" : "OFF (Classic Clean)"}*\n\nUse \`!vibe on\` or \`!vibe off\` to switch anytime.`
+                            text: `🎭 *Group Bot Vibe:* *${label}*\n\nAdmins can switch modes with:\n• \`!vibe sassy\` — Sassy Writing Coach 🔥\n• \`!vibe spicy\` — PG-16 Praise & Roast 🌶️\n• \`!vibe off\` — Classic Clean Mode`
                         }, { quoted: msg });
                     }
-                    if (sub === "on" || sub === "hype" || sub === "sassy" || sub === "enable") {
-                        await personality.setVibeEnabled(chatId, true);
+
+                    const canChangeVibe = isOwner || await checkIsGroupAdmin(sock, chatId, senderCandidates);
+                    if (!canChangeVibe) {
                         return sock.sendMessage(chatId, {
-                            text: `🎭 *Bot Vibe: ON!* 🔥\n_Oya, Sassy Writing Coach is back on duty—no dulling!_`
+                            text: "🔒 *Admin Only!* Only *Group Admins* or the *Bot Admin* can turn the group vibe on, off, or switch modes.\nUse `!vibe status` to check the current vibe."
                         }, { quoted: msg });
                     }
-                    if (sub === "off" || sub === "classic" || sub === "chill" || sub === "disable") {
-                        await personality.setVibeEnabled(chatId, false);
+
+                    if (["on", "hype", "sassy", "coach", "default", "enable"].includes(sub)) {
+                        await personality.setVibeMode(chatId, "sassy");
+                        return sock.sendMessage(chatId, {
+                            text: `🎭 *Bot Vibe: Sassy Coach* 🔥\n_Oya, Sassy Writing Coach is back on duty—no dulling!_`
+                        }, { quoted: msg });
+                    }
+                    if (["spicy", "kinky", "velvet", "roast", "taskmaster", "pg16", "16+"].includes(sub)) {
+                        await personality.setVibeMode(chatId, "spicy");
+                        return sock.sendMessage(chatId, {
+                            text: `🌶️ *Bot Vibe: Spicy Coach (PG-16)* 🖤\n_Alright, darlings—praise & roast mode is live. Behave, write hard, and maybe you'll earn a gold star._`
+                        }, { quoted: msg });
+                    }
+                    if (["off", "classic", "chill", "disable"].includes(sub)) {
+                        await personality.setVibeMode(chatId, "off");
                         return sock.sendMessage(chatId, {
                             text: `🎭 *Bot Vibe: OFF (Classic Mode).*\nReplies in this group will stay clean and minimal.`
                         }, { quoted: msg });
                     }
-                    return sock.sendMessage(chatId, { text: "❌ Use: `!vibe on`, `!vibe off`, or `!vibe status`" }, { quoted: msg });
+                    return sock.sendMessage(chatId, {
+                        text: "❌ Use: `!vibe sassy`, `!vibe spicy`, `!vibe off`, or `!vibe status`"
+                    }, { quoted: msg });
                 }
 
                 // ── !LOG ────────────────────────────────────────────────────────────

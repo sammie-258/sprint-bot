@@ -5,6 +5,7 @@ const groupMetaSchema = new mongoose.Schema({
     subject: String,
     size: Number,
     vibeEnabled: { type: Boolean, default: true },
+    vibeMode: { type: String, enum: ['off', 'sassy', 'spicy'], default: 'sassy' },
     lastActive: { type: Date, default: Date.now }
 });
 

@@ -1,42 +1,63 @@
 /**
  * Sprint-Bot Personality Engine
- * Archetype: Sassy Writing Coach + Light Naija Flair
- * Zero LLM cost, per-group shuffle-bag no-repeat memory, 2,500+ unique context-aware lines.
+ * Modes:
+ *   - 'sassy': Sassy Writing Coach + Light Naija Flair (default)
+ *   - 'spicy': PG-16 Praise & Roast Taskmaster (teasing, dramatic praise, dark-romance banter — zero explicit content)
+ *   - 'off':   Classic Clean (minimal replies)
+ * Zero LLM cost, per-group shuffle-bag no-repeat memory, 4,500+ unique context-aware lines.
  */
 
 const GroupMeta = require('../models/GroupMeta');
 
-// ── Per-group vibe toggle cache (5-minute TTL) ───────────────────────────────
-const vibeCache = new Map(); // groupId -> { enabled: boolean, exp: number }
+const VIBE_MODES = ['off', 'sassy', 'spicy'];
+
+// ── Per-group vibe mode cache (5-minute TTL) ─────────────────────────────────
+const vibeCache = new Map(); // groupId -> { mode: string, exp: number }
 const VIBE_TTL_MS = 5 * 60 * 1000;
 
-async function isVibeEnabled(groupId) {
-    if (!groupId) return true;
+async function getVibeMode(groupId) {
+    if (!groupId) return 'sassy';
     const cached = vibeCache.get(groupId);
-    if (cached && Date.now() < cached.exp) return cached.enabled;
+    if (cached && Date.now() < cached.exp) return cached.mode;
     try {
-        const meta = await GroupMeta.findOne({ groupId }, { vibeEnabled: 1 }).lean();
-        const enabled = meta && typeof meta.vibeEnabled === 'boolean' ? meta.vibeEnabled : true;
-        vibeCache.set(groupId, { enabled, exp: Date.now() + VIBE_TTL_MS });
-        return enabled;
+        const meta = await GroupMeta.findOne({ groupId }, { vibeMode: 1, vibeEnabled: 1 }).lean();
+        let mode = 'sassy';
+        if (meta) {
+            if (typeof meta.vibeMode === 'string' && VIBE_MODES.includes(meta.vibeMode)) {
+                mode = meta.vibeMode;
+            } else if (meta.vibeEnabled === false) {
+                mode = 'off';
+            }
+        }
+        vibeCache.set(groupId, { mode, exp: Date.now() + VIBE_TTL_MS });
+        return mode;
     } catch {
-        return true;
+        return 'sassy';
     }
 }
 
-async function setVibeEnabled(groupId, enabled) {
-    const val = !!enabled;
-    vibeCache.set(groupId, { enabled: val, exp: Date.now() + VIBE_TTL_MS });
+async function setVibeMode(groupId, mode) {
+    const normalized = VIBE_MODES.includes(mode) ? mode : 'sassy';
+    vibeCache.set(groupId, { mode: normalized, exp: Date.now() + VIBE_TTL_MS });
     try {
         await GroupMeta.updateOne(
             { groupId },
-            { $set: { vibeEnabled: val, lastActive: new Date() } },
+            { $set: { vibeMode: normalized, vibeEnabled: normalized !== 'off', lastActive: new Date() } },
             { upsert: true }
         );
     } catch (e) {
-        console.error('Failed to persist vibeEnabled:', e.message);
+        console.error('Failed to persist vibeMode:', e.message);
     }
-    return val;
+    return normalized;
+}
+
+async function isVibeEnabled(groupId) {
+    return (await getVibeMode(groupId)) !== 'off';
+}
+
+async function setVibeEnabled(groupId, enabled) {
+    const mode = await setVibeMode(groupId, enabled ? 'sassy' : 'off');
+    return mode !== 'off';
 }
 
 // ── Shuffle-Bag Deck Engine (prevents repeats per group + bucket) ────────────
@@ -570,15 +591,412 @@ const COMBO_BANKS = {
     }
 };
 
+// ── SPICY MODE (PG-16 Praise & Roast / Velvet Taskmaster) ───────────────────
+const SPICY_STANDALONE = {
+    log_tiny: [
+        "Only {words} words? Pathetic little tease—and yet look how obediently you still showed up for me. Cute. Now do better.",
+        "Giving me crumbs and batting your eyelashes for a gold star? Bold. Fine—good writer for breaking the blank page. Don't make me ask twice for the rest.",
+        "Only {words} words? Adorable. Still, you actually obeyed and opened the doc—good writer.",
+        "Oh, look at that tiny little offering. Cute… and I'm still weirdly proud you didn't ghost your draft.",
+        "{words} words? You're teasing me with crumbs, darling—still, a warm-up beats a blank page. Now give me more.",
+        "Barely broke a sweat and already looking for praise? Fine. Good job showing up. Don't stop there.",
+        "Pathetic little word count… yet look at you protecting that habit anyway. I'll allow a head pat.",
+        "That's all you're giving me? Bold. Still counts, sweetheart—now let's see what happens when you actually try.",
+        "A tiny drop in the bucket, you stubborn little procrastinator—good thing you're charming when you show up.",
+        "You fought off distraction just enough for {words} words? Honestly, I'll take the obedience. Keep going.",
+        "Micro-effort, maximum attitude. Fine—you broke the blank-page curse, so you get *one* gold star.",
+        "Oh, we're warming up slowly today? Take your time, darling, just don't test my patience.",
+        "Look at you sneaking in {words} words like I wouldn't notice. Cute—now come back and impress me properly.",
+        "Not enough to brag about, just enough to keep me from scolding you. Smart move.",
+        "Stubborn fingers finally moved. See how much nicer things are when you listen to me?",
+        "Small words, big drama. Still better than staring at a blinking cursor like an amateur—good job."
+    ],
+    log_steady: [
+        "Look at you finally behaving without needing to be scolded. {words} words of pure compliance—honestly, it's a very good look on you.",
+        "Oh, you *love* being told you did well, don't you? Keep typing like that and you might actually earn my undivided attention.",
+        "{words} words? Oh, look who finally decided to behave. Very nice, darling.",
+        "Not bad at all—a little slow to start, maybe, but you're definitely earning your praise now.",
+        "Look at you actually writing instead of making excuses. Good writer—keep that rhythm.",
+        "Smooth, obedient, and {words} words richer. See what happens when you stop fighting me?",
+        "Okay, color me mildly impressed. Don't let it go to your head—give me another round.",
+        "Now THAT'S how you sit down and deliver. You look much better when you're productive.",
+        "I was ready to roast you, and you actually turned in {words} clean words. Ruining my fun—good job.",
+        "Look at that discipline. A little messy, a lot attractive—your manuscript is thanking you.",
+        "Finally stopped procrastinating and put ink on the page? Good. I knew you had it in you.",
+        "Clean {words} words, zero whining. Honestly, you might be my favorite overachiever today.",
+        "You didn't just daydream about the chapter—you actually pinned it down. Very good.",
+        "Steady hands, sharp focus—keep obeying the muse like that and I might run out of insults.",
+        "Oh, you're actually trying to impress me today? Keep going, it's working.",
+        "Not quite enough to make me kneel, definitely enough to earn a smirk. Nice work."
+    ],
+    log_strong: [
+        "{words} words?! Shameless little show-off, desperate to make me smirk—and congratulations, darling, it worked. Very, very good.",
+        "All that bratty attitude, and the second the timer starts you fold and give me {words} clean words. Honestly? I'm obsessed.",
+        "{words} words?! Oh, you *really* like showing off for me, don't you? Good job, darling.",
+        "Look at you going feral on the keyboard just to earn a little praise—honestly, it's working.",
+        "Over a thousand words? Well excuse me, teacher's pet. Come collect your bragging rights.",
+        "I take back half the mean things I was going to say—{words} words is deliciously ruthless.",
+        "Who gave you permission to cook this hard?! Don't stop—I love watching you lock in.",
+        "Oh, so you *can* behave when you want to. {words} words of pure focus—very, very good.",
+        "Your keyboard is probably exhausted, and honestly? I'm obsessed with the stamina.",
+        "Trying to make the rest of the group look lazy? Mission accomplished, you gorgeous menace.",
+        "Heavy hitter behavior. You sat down, shut up the inner critic, and delivered. Bravo.",
+        "Now THAT is how you beg for gold stars properly—{words} words straight to the chapter.",
+        "Merciless pace, zero excuses. Look how proud you're making your favorite strict coach.",
+        "You really thought you could drop {words} words and not make me smirk? Nice try—keep going.",
+        "That's a whole chapter's worth of damage. Drink water before I have to supervise that too.",
+        "Filthy good work ethic right there. Don't cool off too fast."
+    ],
+    log_monster: [
+        "{words} words in one sitting? You absolute menace—ruining everyone else's excuses just to hear me call you brilliant. Fine. *Brilliant.* Now drink water.",
+        "HOLD EVERYTHING—{words} words?! Are you trying to seduce the leaderboard right now?!",
+        "Oh, you absolute show-off. {words} words in one log? Fine—you win, I'm officially impressed.",
+        "Unbelievable stamina. Drop {words} words like that again and I might actually start being nice to you.",
+        "Excuse me?! Who let you out of your cage with that much energy?! Legendary work, darling.",
+        "Zero mercy, pure literary domination. Go stretch those wrists—that's an order.",
+        "Look at you completely demolishing the page just for my approval. Honestly? Worth it. Take a bow.",
+        "I had three roasts lined up and you silenced every single one of them. {words} words—flawless.",
+        "Printing-press behavior! You didn't just obey the grind, you conquered it. Good writer.",
+        "That word count is frankly indecent—and I love every single paragraph of it.",
+        "Okay, crown's yours. Nobody in this group is allowed to look you in the eye tonight.",
+        "Pure, shameless productivity. You really came here to ruin everyone else's excuses, huh?"
+    ],
+    log_night: [
+        "Still awake writing {words} words at this hour? Naughty little night owl—now go to bed soon.",
+        "Past bedtime and still feeding the draft? I'd scold you, darling, if I weren't so proud.",
+        "Midnight ink and zero self-control. Honestly, {words} words in the dark is dangerously impressive.",
+        "Look at you sneaking around after curfew just to log {words} words. Good job—now get some sleep.",
+        "The whole world's asleep and you're still chasing my approval? Flattering. Finish the scene and rest.",
+        "Nocturnal menace on duty. {words} fresh words while everyone else snores—very good.",
+        "Burning the midnight oil like a reckless little genius. Hydrate and hit the pillow soon, okay?",
+        "Late-night confessions on the page hit different—{words} words logged, now behave and sleep.",
+        "You really have no respect for bedtime, do you? Lucky for you, {words} words earns a pass.",
+        "Ghost-hour productivity looks dangerously good on you. Just don't wreck tomorrow's energy."
+    ],
+    log_morning: [
+        "Up early and already logging {words} words? Look at you trying to be my favorite before breakfast.",
+        "Dawn discipline? Oh, somebody woke up craving gold stars—and you just earned one.",
+        "Before the rest of the group even rubs their eyes, you're {words} words ahead. Deliciously smug.",
+        "Fresh morning air and {words} fresh words—see how gorgeous productivity looks on you?",
+        "You beat the morning scroll and chose your book instead. Good writer—keep that crown on.",
+        "Early shift clocked in without a single complaint. Honestly, I'm almost too proud to tease you.",
+        "Starting the day obedient and focused? Careful, darling, you're setting a very high standard.",
+        "Sunrise writing energy—clean mind, sharp prose, {words} words in the vault. Nicely done.",
+        "Woke up and immediately chose dominance over the blank page. Love to see it.",
+        "First light and already showing off. Keep riding that wave all day."
+    ],
+    streak_comeback: [
+        "Look who finally crawled back to the page. Day 1 locked in—now don't embarrass me tomorrow.",
+        "Back for more already? Good. Day 1 is done—let's see if you can actually keep it up.",
+        "Fresh streak ignited! I'm watching you closely now, darling—no disappearing acts.",
+        "Day 1 cleared. See? Returning to the draft wasn't that scary—good job, welcome back.",
+        "Oh, so you *did* miss me. Streak restarted—now prove it wasn't a fluke tomorrow.",
+        "Comeback arc officially live. You showed up today; do it again tomorrow and I'll be impressed."
+    ],
+    streak_hot: [
+        "{streak} days straight without missing a beat—loyal, stubborn, and completely hooked on the praise. Don't you dare break it now.",
+        "{streak} days straight?! Oh, you *thrive* on structure, don't you? Keep going—good writer.",
+        "Look at that {streak}-day streak—stubborn, loyal, and dangerously consistent. I'm obsessed.",
+        "{streak} unbroken days of showing up on cue. Honestly, that level of devotion is attractive.",
+        "At {streak} days in a row, you don't even need me to crack the whip anymore… much. Bravo.",
+        "{streak} straight days?! Don't you dare drop that torch now—you're doing too well.",
+        "Rain or shine, {streak} days locked in. Teacher's pet energy, and I mean that as a compliment."
+    ],
+    sprint_start: [
+        "Phones down, mouths shut, fingers moving. Give me {duration} minutes of total focus—impress me, or spend the next round earning back my favor. 🌶️",
+        "Phones down, eyes on the doc—give me {duration} minutes of pure obedience. Go! 🌶️",
+        "No whining, no editing, no excuses. Show me what those fingers can do in {duration} minutes.",
+        "Clock's ticking, darling. Impress me before the bell rings—or prepare to be roasted.",
+        "Hands on keys, distractions dead. Let's see who earns praise in the next {duration} minutes.",
+        "Stop staring at the chat like you have all day—{duration} minutes on the clock. Move!",
+        "Ugly first drafts still beat empty pages—now behave and pour some words out for me.",
+        "I want focus, stamina, and zero scrolling for {duration} minutes. Don't disappoint me.",
+        "Timer is live! Outrun your inner critic and come back with numbers worth bragging about.",
+        "Enough flirting with your outline—write the actual scene. {duration} minutes starts now!",
+        "Lock in, writers. Let's see who's walking away with gold stars and who's getting scolded.",
+        "Sprint doors locked! Nobody leaves without fresh ink on the page."
+    ],
+    sprint_warning: [
+        "Five minutes left! Don't you dare slow down right before the finish—push through!",
+        "Final stretch, darlings—squeeze out one more gorgeous burst and prep your `!wc`.",
+        "Five minutes on the clock! Finish strong if you want praise instead of side-eye.",
+        "Almost over—empty the tank and give me a word count worth smiling at!",
+        "Last lap! No slacking off early—keep typing until I tell you to stop.",
+        "Five minutes to glory! Make every last sentence count."
+    ],
+    sprint_end_empty: [
+        "Zero words logged? After all that talk? Tragic. Get back to the keyboard and prove you can actually handle a little pressure.",
+        "Zero words logged?! Oh, we're just wasting my timer now? Pathetic—run it back properly! 🙄",
+        "Not a single `!wc` in sight? Somebody's getting put in time-out. Try `!sprint 15` when you're actually serious.",
+        "Silence?! After all that hype?! Honestly, I'm not even mad—just deeply disappointed. Again!",
+        "Everyone stared at the blinking cursor like helpless little amateurs. Shake it off and redeem yourselves.",
+        "A whole ghost sprint… bold of you to test my patience like that. Hydrate and try again!",
+        "Zero words? Fine, keep your secrets—just don't expect praise until you earn it."
+    ],
+    sprint_end_win: [
+        "{totalWords} words?! Look how nicely you all behave when I'm watching. Very good—hydrate!",
+        "Clean finish! {totalWords} fresh words in the bag—you lot are actually starting to impress me.",
+        "Hands off the keys, take a breath—{totalWords} group words is delicious work. Ready for round two?",
+        "Every single one of you who logged just earned a smug little grin from me. Good writers.",
+        "Boom—{totalWords} words conquered! Stretch those wrists before I drag you into another round.",
+        "Now THAT is how you earn praise as a group. Pure focus, zero excuses!",
+        "Look at those numbers—almost makes me want to go easy on you next round. Almost.",
+        "Mission cleared with {totalWords} words! Savor the glory, then come back for more."
+    ],
+    cancel_early: [
+        "Pulling out already?! We barely even got started—cowards! 😂",
+        "False start? Cute. Catch your breath and stop wasting my timer next time.",
+        "Cancelled already? Fine—tactical retreat accepted, just don't make it a habit.",
+        "Shortest warm-up in history. Seat yourselves properly and try that again.",
+        "Oh, we're chickening out early today? Take a breather and come back braver."
+    ],
+    cancel_late: [
+        "Stopping early? Fine—just make sure you still save those words with `!log`, darling.",
+        "Pulled the plug mid-run—don't let all that effort go unlogged, or I *will* notice.",
+        "Session wrapped early. Be a good writer and drop what you wrote into `!log`.",
+        "Clock stopped cleanly. Log your scraps so your streak doesn't cry about it."
+    ],
+    duel_start: [
+        "Two writers enter, one gets praised and the other gets teased mercilessly. Go! ⚔️🌶️",
+        "Gloves off, egos on the line—let's see who actually handles pressure better!",
+        "Oh, I love a good rivalry. Stop talking tough and settle it on the page—now!",
+        "Both of you in the ring! Write like your pride depends on it, because it does.",
+        "Popcorn's ready—impress me, you two. May the faster, sharper writer win!",
+        "No mercy, no excuses—1v1 word warfare starts right now!"
+    ],
+    duel_tie: [
+        "A dead tie?! You two couldn't even decide who's on top—rematch immediately! 🌶️",
+        "Exact same word count! Uncanny… now run it back and give me a proper winner.",
+        "Neck and neck to the final second—neither of you blinked. Honestly, kind of hot. Rematch!"
+    ],
+    duel_close: [
+        "Won by just {margin} words?! That tension was practically criminal—run it back!",
+        "A {margin}-word gap?! Barely scraped past them, darling—still counts as a win. Smirk away.",
+        "Razor-thin finish! Only {margin} words between glory and eating humble pie.",
+        "Heart-pounding finish—both of you fought like your pride was on fire. Bravo!"
+    ],
+    duel_clean: [
+        "Clean victory—handled with poise and zero mercy. Runner-up, better luck next time!",
+        "Well-earned win! Take your crown, darling, and let them plot their revenge.",
+        "Smooth domination on the page. Both drafts won, but only one of you gets the bragging rights.",
+        "Sharp, confident, victorious—that's how you close out a 1v1 in style!"
+    ],
+    duel_blowout: [
+        "A {margin}-word gap?! That wasn't a duel, that was a public humiliation—and I loved every second! 😂",
+        "Total obliteration by {margin} words! Somebody check on the runner-up's ego.",
+        "Flawless victory—winning by {margin} words is loud, ruthless, and deeply attractive.",
+        "Left them in the dust by {margin} words! Come collect your crown, champion."
+    ],
+    fish_cast: [
+        "Bait's in the water—who's bold enough to take the hook and prove themselves? 🎣🌶️",
+        "Line cast! Don't act shy now—type `!bite` if you can handle the heat.",
+        "Somebody's peaceful scrolling just got interrupted. Come on, take the bait!",
+        "Challenge dangling right in front of you—let's see who's brave enough to `!bite`."
+    ],
+    fish_bite: [
+        "Oh, they actually bit!! Bold move—now back up that confidence on the page! 🐟⚔️",
+        "Hooked! No backing out now, darlings—write like those fish scales are gold.",
+        "Challenge accepted! Show me who owns this round—start typing!",
+        "Splash! Both of you are trapped in a showdown now. Make me proud!"
+    ],
+    pomo_start: [
+        "Structured discipline mode! Sprint hard when I say go, actually rest on breaks. 🍅🌶️",
+        "{rounds} rounds of pure obedience and focus—let's see if you've got the stamina.",
+        "Smart pacing beats burnout, darling. Round 1 starts now—behave and cook!",
+        "Deep work marathon live! Hydrate on the breaks, impress me on the sprints."
+    ],
+    goal_crush: [
+        "Goal completely demolished?! Oh, look at you earning every single drop of praise—bravo, darling! 🎉🌶️",
+        "You set a high bar and strutted right over it. Smug looks really good on you!",
+        "Target crushed! That's what happens when you stop doubting yourself and deliver.",
+        "Mission accomplished—go celebrate, you magnificent overachiever!"
+    ]
+};
+
+const SPICY_COMBO_BANKS = {
+    log_tiny: {
+        openers: [
+            "Cute little warm-up—", "Only crumbs today?—", "Barely a nibble—",
+            "Stubborn little start—", "Sneaking in a quick log—", "Oh, we're teasing now—",
+            "Modest little offering—", "Small effort, big nerve—", "Soft launch on the draft—",
+            "Testing my patience—", "Tiny spark logged—", "Warming up slowly—"
+        ],
+        closers: [
+            "still, good job breaking the blank-page curse.",
+            "fine—you showed up, so you earn *one* reluctant gold star.",
+            "adorable, darling—now come back and give me a real meal.",
+            "at least you obeyed the habit instead of ghosting your draft.",
+            "your streak survives, and I'll hold off on scolding you… for now.",
+            "better {words} real words than staring at the ceiling pretending to plot.",
+            "I'll allow it—just don't act like you're done for the day.",
+            "small steps still count when you actually sit down and behave.",
+            "not enough to brag, just enough to make me smirk.",
+            "keep the doc open—I know you've got more in you than {words} words."
+        ]
+    },
+    log_steady: {
+        openers: [
+            "Look who's behaving—", "Nicely done, darling—", "Clean obedience—",
+            "Now we're talking—", "Smooth work—", "Color me intrigued—",
+            "Zero whining today—", "Sharp little session—", "Look at that poise—",
+            "Impressing me already—", "Deliciously steady—", "Good writer—"
+        ],
+        closers: [
+            "{words} words closer to a finished book—keep that rhythm.",
+            "see how effortless it looks when you stop making excuses?",
+            "your manuscript is eating well today, and I approve.",
+            "I was ready to roast you, and you ruined it with actual discipline.",
+            "clean deposit straight into the word bank—hydrate and stay sharp.",
+            "keep delivering like this and I might run out of sarcastic remarks.",
+            "you really do shine when you lock in and listen.",
+            "another solid brick laid—don't let the momentum cool off.",
+            "focused, composed, and {words} words richer. Very nice.",
+            "your inner critic didn't stand a chance today."
+        ]
+    },
+    log_strong: {
+        openers: [
+            "Absolute show-off—", "Oh, you're cooking now—", "Teacher's pet energy—",
+            "Merciless output—", "Delicious discipline—", "Look at that stamina—",
+            "Pure dominance—", "Feral focus unlocked—", "Heavy hitter alert—",
+            "Trying to earn extra credit—", "Shameless overachiever—", "Dangerous pace—"
+        ],
+        closers: [
+            "{words} words?! Go on, take your praise—you earned every syllable.",
+            "honestly, watching you lock in this hard is unfairly impressive.",
+            "you just made everyone else's excuses look tragic.",
+            "stretch those fingers and drink water—that's an order, darling.",
+            "that's a whole chapter's worth of damage in one gorgeous drop.",
+            "I take back half my teasing—keep working like that!",
+            "your keyboard is begging for mercy and I'm standing here applauding.",
+            "logging {words} words like it's light cardio—ridiculously good.",
+            "writer's block just packed its bags and left the country.",
+            "keep this fire lit and nobody in the group is catching you."
+        ]
+    },
+    log_monster: {
+        openers: [
+            "Indecent numbers—", "Printing-press menace—", "Outrageous stamina—",
+            "Crown-worthy drop—", "Ruthless mastery—", "Unhinged productivity—",
+            "Certified powerhouse—", "Absolute clinic—", "Hall-of-fame arrogance—",
+            "Pure literary chaos—"
+        ],
+        closers: [
+            "{words} words in one go?! Fine—you win, I'm completely speechless.",
+            "rest those wrists and hydrate immediately, you magnificent machine!",
+            "you didn't just obey the grind, you bent it to your will.",
+            "nobody on the leaderboard is resting easy after that drop.",
+            "every single roast I had prepared just evaporated. Bravo, darling.",
+            "that single log just embarrassed half of last week combined.",
+            "take a bow—you've officially earned smug privileges all night.",
+            "pure, unstoppable focus turned into {words} glorious words."
+        ]
+    },
+    log_night: {
+        openers: [
+            "Past curfew again—", "Naughty night owl—", "Midnight mischief—",
+            "After-hours obsession—", "Zero respect for bedtime—", "Late-night brilliance—",
+            "Ghost-hour discipline—", "Moonlight menace—"
+        ],
+        closers: [
+            "{words} words in the dark—dangerously impressive, now go sleep soon.",
+            "I'd scold you for staying up, darling, if the output weren't this good.",
+            "sneaking around after midnight just to feed your draft—love the devotion.",
+            "quiet room, loud plot twists, and {words} fresh words on the page.",
+            "finish that paragraph and hit the pillow before I have to nag you.",
+            "your characters clearly don't follow bedtimes—still, good job!"
+        ]
+    },
+    log_morning: {
+        openers: [
+            "Early-bird overachiever—", "Sunrise smugness—", "Up before the crowd—",
+            "Dawn discipline—", "First-light dominance—", "AM gold-star hunter—",
+            "Morning poise—", "Beat the snooze button—"
+        ],
+        closers: [
+            "{words} words before breakfast? Oh, you *really* want to be my favorite.",
+            "setting the standard while everyone else is still half asleep.",
+            "fresh coffee, fresh prose, zero excuses—gorgeous start to the day.",
+            "you chose your manuscript over morning scrolling—very good writer.",
+            "already {words} words ahead of the room—wear that smirk proudly.",
+            "clean mind, ruthless pace—keep that energy all day!"
+        ]
+    },
+    sprint_start: {
+        openers: [
+            "Eyes on the doc—", "Hands on keys—", "Phones down, darlings—",
+            "Clock's live—", "No whining allowed—", "Time to behave—",
+            "Distractions muted—", "Showtime, writers—"
+        ],
+        closers: [
+            "give me {duration} minutes of pure focus—impress me!",
+            "stop flirting with your outline and write the actual scene.",
+            "no scrolling until the bell rings—I'm watching the clock.",
+            "stack numbers worth bragging about in the next {duration} minutes.",
+            "outrun your inner critic and come back ready to earn praise.",
+            "ugly drafts beat blank pages—now move those fingers!"
+        ]
+    },
+    sprint_end_win: {
+        openers: [
+            "Bell rung—", "Hands off the keys—", "Clean obedience—",
+            "Sprint conquered—", "Delicious round—", "Time's up, darlings—",
+            "Nicely handled—", "Round complete—"
+        ],
+        closers: [
+            "{totalWords} fresh words in the vault—very, very good.",
+            "hydrate, stretch, and enjoy that smug little glow.",
+            "look how well you all perform under a little pressure!",
+            "everybody who logged earned a gold star—ready for round two?",
+            "pure focus from start to finish—almost too good to tease.",
+            "that's how you turn minutes into real chapters—bravo!"
+        ]
+    },
+    duel_start: {
+        openers: [
+            "Gloves off—", "Egos on the line—", "Battle stations—",
+            "1v1 showdown—", "Pens drawn—", "No mercy—"
+        ],
+        closers: [
+            "winner gets praised, runner-up gets teased—go!",
+            "stop talking tough and settle it on the page right now.",
+            "write like your pride for the whole week depends on it!",
+            "let's see who actually thrives under pressure!",
+            "zero distractions—pure word-for-word domination!",
+            "impress me, you two—clock is ticking!"
+        ]
+    },
+    duel_clean: {
+        openers: [
+            "Clean victory—", "Poise and pace—", "Crown claimed—",
+            "Smooth finish—", "Handled with style—", "Well fought—"
+        ],
+        closers: [
+            "faster fingers took the trophy—smirk responsibly!",
+            "both drafts grew heavier, and one ego grew taller.",
+            "who's brave enough to demand a rematch first?",
+            "ruthless focus from start to finish—nicely done!",
+            "bragging rights officially secured—hydrate and reset!",
+            "now THAT is how you close out a rivalry!"
+        ]
+    }
+};
+
+const VIBE_POOLS = {
+    sassy: { standalone: STANDALONE, combos: COMBO_BANKS },
+    spicy: { standalone: SPICY_STANDALONE, combos: SPICY_COMBO_BANKS }
+};
+
 // ── Core Picker (Combines Standalone + Compositional Combos Without Repeats) ─
-function pickFromBucket(groupId, bucket, vars = {}) {
-    const direct = STANDALONE[bucket] || [];
-    const combo = COMBO_BANKS[bucket];
+function pickFromBucket(groupId, bucket, vars = {}, mode = 'sassy') {
+    const pool = VIBE_POOLS[mode] || VIBE_POOLS.sassy;
+    const direct = pool.standalone[bucket] || STANDALONE[bucket] || [];
+    const combo = pool.combos[bucket] || (pool === VIBE_POOLS.sassy ? COMBO_BANKS[bucket] : null);
     const comboCount = combo ? combo.openers.length * combo.closers.length : 0;
     const total = direct.length + comboCount;
     if (total === 0) return '';
 
-    const idx = pickIndex(`${groupId || 'global'}::${bucket}`, total);
+    const idx = pickIndex(`${groupId || 'global'}::${mode}::${bucket}`, total);
     let raw;
     if (idx < direct.length) {
         raw = direct[idx];
@@ -597,106 +1015,132 @@ function getLagosHour() {
 }
 
 async function getLogRemark(groupId, { words = 0, streak = 0 } = {}) {
-    if (!(await isVibeEnabled(groupId))) return '';
+    const mode = await getVibeMode(groupId);
+    if (mode === 'off') return '';
     const hour = getLagosHour();
     const wFormatted = Number(words || 0).toLocaleString();
     const vars = { words: wFormatted, streak };
 
-    // Priority 1: Special streak milestones (30% chance on hot streaks, 60% on Day 1 comeback)
+    // Priority 1: Special streak milestones (30% chance on hot streaks, 45% on Day 1 comeback)
     if (streak === 1 && words > 0 && Math.random() < 0.45) {
-        return pickFromBucket(groupId, 'streak_comeback', vars);
+        return pickFromBucket(groupId, 'streak_comeback', vars, mode);
     }
     if ([7, 14, 21, 30, 50, 75, 100, 150, 200, 365].includes(streak)) {
-        return pickFromBucket(groupId, 'streak_hot', vars);
+        return pickFromBucket(groupId, 'streak_hot', vars, mode);
     }
 
     // Priority 2: Time-of-day flair (55% chance during late night or early morning)
     if ((hour >= 23 || hour < 5) && Math.random() < 0.55) {
-        return pickFromBucket(groupId, 'log_night', vars);
+        return pickFromBucket(groupId, 'log_night', vars, mode);
     }
     if (hour >= 5 && hour < 9 && Math.random() < 0.5) {
-        return pickFromBucket(groupId, 'log_morning', vars);
+        return pickFromBucket(groupId, 'log_morning', vars, mode);
     }
 
     // Priority 3: Word-count tier
-    if (words >= 3000) return pickFromBucket(groupId, 'log_monster', vars);
-    if (words >= 1000) return pickFromBucket(groupId, 'log_strong', vars);
-    if (words >= 150)  return pickFromBucket(groupId, 'log_steady', vars);
-    return pickFromBucket(groupId, 'log_tiny', vars);
+    if (words >= 3000) return pickFromBucket(groupId, 'log_monster', vars, mode);
+    if (words >= 1000) return pickFromBucket(groupId, 'log_strong', vars, mode);
+    if (words >= 150)  return pickFromBucket(groupId, 'log_steady', vars, mode);
+    return pickFromBucket(groupId, 'log_tiny', vars, mode);
 }
 
 async function getSprintStartRemark(groupId, { duration = 15 } = {}) {
-    if (!(await isVibeEnabled(groupId))) return '';
-    return pickFromBucket(groupId, 'sprint_start', { duration });
+    const mode = await getVibeMode(groupId);
+    if (mode === 'off') return '';
+    return pickFromBucket(groupId, 'sprint_start', { duration }, mode);
 }
 
 async function getSprintWarningRemark(groupId) {
-    if (!(await isVibeEnabled(groupId))) return '';
-    return pickFromBucket(groupId, 'sprint_warning');
+    const mode = await getVibeMode(groupId);
+    if (mode === 'off') return '';
+    return pickFromBucket(groupId, 'sprint_warning', {}, mode);
 }
 
 async function getSprintEndRemark(groupId, { participantCount = 0, totalWords = 0 } = {}) {
-    if (!(await isVibeEnabled(groupId))) return '';
-    if (participantCount === 0) return pickFromBucket(groupId, 'sprint_end_empty');
+    const mode = await getVibeMode(groupId);
+    if (mode === 'off') return '';
+    if (participantCount === 0) return pickFromBucket(groupId, 'sprint_end_empty', {}, mode);
     return pickFromBucket(groupId, 'sprint_end_win', {
         participantCount,
         totalWords: Number(totalWords || 0).toLocaleString()
-    });
+    }, mode);
 }
 
 async function getCancelRemark(groupId, { isEarly = false } = {}) {
-    if (!(await isVibeEnabled(groupId))) return '';
-    return pickFromBucket(groupId, isEarly ? 'cancel_early' : 'cancel_late');
+    const mode = await getVibeMode(groupId);
+    if (mode === 'off') return '';
+    return pickFromBucket(groupId, isEarly ? 'cancel_early' : 'cancel_late', {}, mode);
 }
 
 async function getDuelStartRemark(groupId, { duration = 15 } = {}) {
-    if (!(await isVibeEnabled(groupId))) return '';
-    return pickFromBucket(groupId, 'duel_start', { duration });
+    const mode = await getVibeMode(groupId);
+    if (mode === 'off') return '';
+    return pickFromBucket(groupId, 'duel_start', { duration }, mode);
 }
 
 async function getDuelResultRemark(groupId, { isTie = false, margin = 0 } = {}) {
-    if (!(await isVibeEnabled(groupId))) return '';
+    const mode = await getVibeMode(groupId);
+    if (mode === 'off') return '';
     const mStr = Number(margin || 0).toLocaleString();
-    if (isTie) return pickFromBucket(groupId, 'duel_tie');
-    if (margin > 0 && margin <= 50) return pickFromBucket(groupId, 'duel_close', { margin: mStr });
-    if (margin >= 500) return pickFromBucket(groupId, 'duel_blowout', { margin: mStr });
-    return pickFromBucket(groupId, 'duel_clean', { margin: mStr });
+    if (isTie) return pickFromBucket(groupId, 'duel_tie', {}, mode);
+    if (margin > 0 && margin <= 50) return pickFromBucket(groupId, 'duel_close', { margin: mStr }, mode);
+    if (margin >= 500) return pickFromBucket(groupId, 'duel_blowout', { margin: mStr }, mode);
+    return pickFromBucket(groupId, 'duel_clean', { margin: mStr }, mode);
 }
 
 async function getFishCastRemark(groupId) {
-    if (!(await isVibeEnabled(groupId))) return '';
-    return pickFromBucket(groupId, 'fish_cast');
+    const mode = await getVibeMode(groupId);
+    if (mode === 'off') return '';
+    return pickFromBucket(groupId, 'fish_cast', {}, mode);
 }
 
 async function getFishBiteRemark(groupId) {
-    if (!(await isVibeEnabled(groupId))) return '';
-    return pickFromBucket(groupId, 'fish_bite');
+    const mode = await getVibeMode(groupId);
+    if (mode === 'off') return '';
+    return pickFromBucket(groupId, 'fish_bite', {}, mode);
 }
 
 async function getPomoStartRemark(groupId, { rounds = 4 } = {}) {
-    if (!(await isVibeEnabled(groupId))) return '';
-    return pickFromBucket(groupId, 'pomo_start', { rounds });
+    const mode = await getVibeMode(groupId);
+    if (mode === 'off') return '';
+    return pickFromBucket(groupId, 'pomo_start', { rounds }, mode);
 }
 
 async function getGoalCrushRemark(groupId) {
-    if (!(await isVibeEnabled(groupId))) return '';
-    return pickFromBucket(groupId, 'goal_crush');
+    const mode = await getVibeMode(groupId);
+    if (mode === 'off') return '';
+    return pickFromBucket(groupId, 'goal_crush', {}, mode);
 }
 
 function getPoolStats() {
-    let standaloneTotal = 0;
-    let comboTotal = 0;
-    for (const arr of Object.values(STANDALONE)) standaloneTotal += arr.length;
-    for (const c of Object.values(COMBO_BANKS)) comboTotal += c.openers.length * c.closers.length;
+    const calc = (pool) => {
+        let standaloneTotal = 0;
+        let comboTotal = 0;
+        for (const arr of Object.values(pool.standalone)) standaloneTotal += arr.length;
+        for (const c of Object.values(pool.combos)) comboTotal += c.openers.length * c.closers.length;
+        return {
+            buckets: Object.keys(pool.standalone).length,
+            standaloneTotal,
+            comboTotal,
+            total: standaloneTotal + comboTotal
+        };
+    };
+    const sassy = calc(VIBE_POOLS.sassy);
+    const spicy = calc(VIBE_POOLS.spicy);
     return {
-        buckets: Object.keys(STANDALONE).length,
-        standaloneTotal,
-        comboTotal,
-        grandTotal: standaloneTotal + comboTotal
+        buckets: sassy.buckets,
+        sassy,
+        spicy,
+        standaloneTotal: sassy.standaloneTotal + spicy.standaloneTotal,
+        comboTotal: sassy.comboTotal + spicy.comboTotal,
+        grandTotal: sassy.total + spicy.total
     };
 }
 
 module.exports = {
+    VIBE_MODES,
+    getVibeMode,
+    setVibeMode,
     isVibeEnabled,
     setVibeEnabled,
     getLogRemark,
