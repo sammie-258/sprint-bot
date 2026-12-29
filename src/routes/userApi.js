@@ -9,6 +9,7 @@ const StreakFreeze = require('../models/StreakFreeze');
 const Blacklist = require('../models/Blacklist');
 const Feedback = require('../models/Feedback');
 const Announcement = require('../models/Announcement');
+const SprintRoom = require('../models/SprintRoom');
 
 const {
     getRank,
@@ -23,7 +24,7 @@ const {
     getActiveGoalsProgress,
     calculateUserWrapped
 } = require('../utils/helpers');
-const { isFcmConfigured } = require('../utils/fcm');
+const { isFcmConfigured, sendPushToUser } = require('../utils/fcm');
 
 const TIMEZONE = 'Africa/Lagos';
 const MAX_AVATAR_LENGTH = 100000; // ~75 KB binary image (Data URI)
@@ -1137,6 +1138,600 @@ module.exports = function (appState) {
             if (fcmToken) {
                 await UserProfile.updateOne({ _id: req.userProfile._id }, { $pull: { fcmTokens: fcmToken } });
             }
+            res.json({ success: true });
+        } catch (e) { res.status(500).json({ error: e.message }); }
+    });
+
+    // =========================================================================
+    // MULTIPLAYER SPRINT ROOMS (PRIVATE INVITE CODE & PUBLIC OPEN LOBBY)
+    // =========================================================================
+    const ROOM_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    const SUBMISSION_WINDOW_MS = 10 * 60 * 1000; // 10 minutes after sprint ends
+    const STALE_WAITING_MS = 60 * 60 * 1000;     // 60 minutes idle waiting room timeout
+    const roomEndTimers = new Map();             // code -> NodeJS.Timeout
+
+    function generateRoomCode() {
+        let code = '';
+        for (let i = 0; i < 6; i++) {
+            code += ROOM_ALPHABET[crypto.randomInt(0, ROOM_ALPHABET.length)];
+        }
+        return code;
+    }
+
+    async function generateUniqueRoomCode() {
+        for (let attempt = 0; attempt < 8; attempt++) {
+            const code = generateRoomCode();
+            const exists = await SprintRoom.exists({ code });
+            if (!exists) return code;
+        }
+        return generateRoomCode() + crypto.randomInt(10, 99);
+    }
+
+    async function finalizeSprintRoomIfNeeded(room) {
+        if (!room || room.recordSaved) return;
+        room.recordSaved = true;
+        if (!room.finishedAt) room.finishedAt = new Date();
+        const submittedList = (room.participants || [])
+            .filter(p => p.submitted && (p.words || 0) > 0)
+            .sort((a, b) => (b.words || 0) - (a.words || 0));
+
+        if (submittedList.length > 0) {
+            await SprintRecord.create({
+                groupId: `App_Room:${room.code}`,
+                duration: room.duration,
+                participants: submittedList.map(p => ({
+                    userId: p.userId,
+                    name: p.name,
+                    words: p.words || 0,
+                    wpm: p.wpm || 0
+                }))
+            }).catch(() => {});
+        }
+    }
+
+    async function syncRoomLifecycle(room) {
+        if (!room) return null;
+        const now = Date.now();
+        let dirty = false;
+
+        if (room.status === 'waiting') {
+            const age = now - new Date(room.createdAt).getTime();
+            if (age > STALE_WAITING_MS) {
+                room.status = 'cancelled';
+                dirty = true;
+            }
+        }
+
+        if (room.status === 'running' && room.endsAt && now >= new Date(room.endsAt).getTime()) {
+            room.status = 'submitting';
+            if (!room.submissionEndsAt) {
+                room.submissionEndsAt = new Date(new Date(room.endsAt).getTime() + SUBMISSION_WINDOW_MS);
+            }
+            dirty = true;
+        }
+
+        if (room.status === 'submitting') {
+            const allSubmitted = room.participants.length > 0 && room.participants.every(p => p.submitted);
+            const windowExpired = room.submissionEndsAt && now >= new Date(room.submissionEndsAt).getTime();
+            if (allSubmitted || windowExpired) {
+                room.status = 'finished';
+                await finalizeSprintRoomIfNeeded(room);
+                dirty = true;
+            }
+        }
+
+        if (dirty) {
+            await room.save().catch(() => {});
+        }
+        return room;
+    }
+
+    function formatRoomPayload(room, currentUserId) {
+        const now = Date.now();
+        const endsAtMs = room.endsAt ? new Date(room.endsAt).getTime() : null;
+        const subEndsAtMs = room.submissionEndsAt ? new Date(room.submissionEndsAt).getTime() : null;
+
+        const rawParticipants = (room.participants || []).map(p => ({
+            userId: p.userId,
+            name: p.name,
+            avatar: p.avatar || null,
+            rank: p.rank || 'Unranked ⚪',
+            isHost: p.userId === room.hostUserId,
+            isMe: p.userId === currentUserId,
+            joinedAt: p.joinedAt,
+            words: p.words,
+            wpm: p.wpm || 0,
+            submitted: !!p.submitted,
+            submittedAt: p.submittedAt || null
+        }));
+
+        // Sort: submitted participants by words desc, then unsubmitted by joinedAt asc
+        const ranked = [...rawParticipants].sort((a, b) => {
+            if (a.submitted && b.submitted) return (b.words || 0) - (a.words || 0);
+            if (a.submitted) return -1;
+            if (b.submitted) return 1;
+            return new Date(a.joinedAt).getTime() - new Date(b.joinedAt).getTime();
+        });
+
+        let position = 0;
+        const participants = ranked.map(p => {
+            if (p.submitted) {
+                position += 1;
+                return { ...p, position };
+            }
+            return { ...p, position: null };
+        });
+
+        const totalRoomWords = participants.reduce((sum, p) => sum + (p.submitted ? (p.words || 0) : 0), 0);
+        const submittedCount = participants.filter(p => p.submitted).length;
+        const myParticipant = participants.find(p => p.isMe) || null;
+
+        return {
+            code: room.code,
+            title: room.title,
+            hostUserId: room.hostUserId,
+            hostName: room.hostName,
+            isHost: room.hostUserId === currentUserId,
+            isJoined: !!myParticipant,
+            hasSubmitted: !!myParticipant?.submitted,
+            visibility: room.visibility,
+            duration: room.duration,
+            status: room.status,
+            createdAt: room.createdAt,
+            startedAt: room.startedAt,
+            endsAt: room.endsAt,
+            submissionEndsAt: room.submissionEndsAt,
+            finishedAt: room.finishedAt,
+            remainingSeconds: room.status === 'running' && endsAtMs ? Math.max(0, Math.ceil((endsAtMs - now) / 1000)) : 0,
+            submissionRemainingSeconds: room.status === 'submitting' && subEndsAtMs ? Math.max(0, Math.ceil((subEndsAtMs - now) / 1000)) : 0,
+            participantCount: participants.length,
+            submittedCount,
+            totalRoomWords,
+            participants
+        };
+    }
+
+    function scheduleRoomEndPush(roomCode, title, endsAtMs) {
+        if (roomEndTimers.has(roomCode)) {
+            clearTimeout(roomEndTimers.get(roomCode));
+            roomEndTimers.delete(roomCode);
+        }
+        const delay = Math.max(1000, endsAtMs - Date.now());
+        const timer = setTimeout(async () => {
+            roomEndTimers.delete(roomCode);
+            try {
+                const room = await SprintRoom.findOne({ code: roomCode });
+                if (!room || room.status !== 'running') return;
+                await syncRoomLifecycle(room);
+                for (const p of room.participants) {
+                    if (!p.submitted) {
+                        sendPushToUser(p.userId, {
+                            title: `🛑 Time's Up — ${title}!`,
+                            body: `Sprint finished! Open SprintBot now to submit your words and see the room rankings.`,
+                            data: { type: 'room_ended', roomCode },
+                            channelId: 'sprint_bot_general'
+                        }).catch(() => {});
+                    }
+                }
+            } catch (e) {}
+        }, delay);
+        timer.unref?.();
+        roomEndTimers.set(roomCode, timer);
+    }
+
+    // ── AUTH: LIST MY ACTIVE ROOMS, PUBLIC OPEN LOBBY & RECENT FINISHED ROOMS ──
+    router.get('/api/user/rooms', requireUser, async (req, res) => {
+        try {
+            const twoHoursAgo = new Date(Date.now() - 2 * 3600 * 1000);
+            const [myRoomsRaw, publicRoomsRaw, recentRoomsRaw] = await Promise.all([
+                SprintRoom.find({
+                    'participants.userId': req.userId,
+                    $or: [
+                        { status: { $in: ['waiting', 'running', 'submitting'] } },
+                        { status: 'finished', finishedAt: { $gte: twoHoursAgo } }
+                    ]
+                }).sort({ createdAt: -1 }).limit(10),
+                SprintRoom.find({
+                    visibility: 'public',
+                    status: { $in: ['waiting', 'running'] }
+                }).sort({ createdAt: -1 }).limit(20),
+                SprintRoom.find({
+                    'participants.userId': req.userId,
+                    status: 'finished'
+                }).sort({ finishedAt: -1 }).limit(10)
+            ]);
+
+            const syncList = async (docs) => {
+                const out = [];
+                for (const d of docs) {
+                    await syncRoomLifecycle(d);
+                    out.push(d);
+                }
+                return out;
+            };
+
+            const [mySynced, pubSynced, recSynced] = await Promise.all([
+                syncList(myRoomsRaw),
+                syncList(publicRoomsRaw),
+                syncList(recentRoomsRaw)
+            ]);
+
+            res.json({
+                serverTime: new Date().toISOString(),
+                myActiveRooms: mySynced
+                    .filter(r => r.status !== 'cancelled')
+                    .map(r => formatRoomPayload(r, req.userId)),
+                publicRooms: pubSynced
+                    .filter(r => r.status === 'waiting' || r.status === 'running')
+                    .map(r => formatRoomPayload(r, req.userId)),
+                recentRooms: recSynced
+                    .filter(r => r.status === 'finished')
+                    .map(r => formatRoomPayload(r, req.userId))
+            });
+        } catch (e) { res.status(500).json({ error: e.message }); }
+    });
+
+    // ── AUTH: CREATE A SPRINT ROOM (PRIVATE CODE OR PUBLIC) ─────────────────
+    router.post('/api/user/rooms', requireUser, async (req, res) => {
+        try {
+            const title = String(req.body?.title || '').trim().slice(0, 50) || `${req.userProfile.name || 'Writer'}'s Sprint Room`;
+            const duration = parseInt(req.body?.duration, 10) || 20;
+            const visibility = req.body?.visibility === 'public' ? 'public' : 'private';
+
+            if (isNaN(duration) || duration < 5 || duration > 180) {
+                return res.status(400).json({ error: 'Sprint duration must be between 5 and 180 minutes.' });
+            }
+
+            const code = await generateUniqueRoomCode();
+            const hostName = req.userProfile.name || req.userId.split('@')[0];
+            const hostRank = getRank(req.userProfile.totalWordsAllTime || 0);
+
+            const room = await SprintRoom.create({
+                code,
+                title,
+                hostUserId: req.userId,
+                hostName,
+                visibility,
+                duration,
+                status: 'waiting',
+                participants: [{
+                    userId: req.userId,
+                    name: hostName,
+                    avatar: req.userProfile.avatar || null,
+                    rank: hostRank,
+                    joinedAt: new Date()
+                }]
+            });
+
+            if (appState.pushActivity) {
+                appState.pushActivity('room', `${hostName} opened ${visibility} Sprint Room "${title}" (${code})`, '🏁');
+            }
+
+            res.status(201).json({
+                success: true,
+                serverTime: new Date().toISOString(),
+                room: formatRoomPayload(room, req.userId)
+            });
+        } catch (e) { res.status(500).json({ error: e.message }); }
+    });
+
+    // ── AUTH: JOIN A SPRINT ROOM BY CODE ────────────────────────────────────
+    router.post('/api/user/rooms/join', requireUser, async (req, res) => {
+        try {
+            const code = String(req.body?.code || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+            if (!code || code.length < 4) {
+                return res.status(400).json({ error: 'Enter a valid 6-character room code.' });
+            }
+
+            const room = await SprintRoom.findOne({ code });
+            if (!room) {
+                return res.status(404).json({ error: 'Sprint room not found. Check the code and try again.' });
+            }
+
+            await syncRoomLifecycle(room);
+
+            const alreadyIn = room.participants.some(p => p.userId === req.userId);
+            if (!alreadyIn) {
+                if (room.status === 'cancelled') {
+                    return res.status(410).json({ error: 'This sprint room has been cancelled.' });
+                }
+                if (room.status === 'finished') {
+                    return res.status(409).json({ error: 'This sprint room has already finished.' });
+                }
+                if (room.status === 'submitting') {
+                    return res.status(409).json({ error: 'This sprint has already ended and is collecting word counts.' });
+                }
+                if (room.participants.length >= 50) {
+                    return res.status(409).json({ error: 'This sprint room is full (max 50 writers).' });
+                }
+
+                const name = req.userProfile.name || req.userId.split('@')[0];
+                room.participants.push({
+                    userId: req.userId,
+                    name,
+                    avatar: req.userProfile.avatar || null,
+                    rank: getRank(req.userProfile.totalWordsAllTime || 0),
+                    joinedAt: new Date()
+                });
+                await room.save();
+
+                if (room.hostUserId !== req.userId) {
+                    sendPushToUser(room.hostUserId, {
+                        title: `👥 ${name} joined ${room.title}`,
+                        body: `${room.participants.length} writer${room.participants.length !== 1 ? 's' : ''} in room ${room.code}.`,
+                        data: { type: 'room_joined', roomCode: room.code },
+                        channelId: 'sprint_bot_general'
+                    }).catch(() => {});
+                }
+            }
+
+            res.json({
+                success: true,
+                serverTime: new Date().toISOString(),
+                room: formatRoomPayload(room, req.userId)
+            });
+        } catch (e) { res.status(500).json({ error: e.message }); }
+    });
+
+    // ── AUTH: GET LIVE SPRINT ROOM STATE ────────────────────────────────────
+    router.get('/api/user/rooms/:code', requireUser, async (req, res) => {
+        try {
+            const code = String(req.params.code || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+            const room = await SprintRoom.findOne({ code });
+            if (!room) {
+                return res.status(404).json({ error: 'Sprint room not found.' });
+            }
+            await syncRoomLifecycle(room);
+            res.json({
+                serverTime: new Date().toISOString(),
+                room: formatRoomPayload(room, req.userId)
+            });
+        } catch (e) { res.status(500).json({ error: e.message }); }
+    });
+
+    // ── AUTH: HOST STARTS THE SPRINT ROOM ───────────────────────────────────
+    router.post('/api/user/rooms/:code/start', requireUser, async (req, res) => {
+        try {
+            const code = String(req.params.code || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+            const room = await SprintRoom.findOne({ code });
+            if (!room) return res.status(404).json({ error: 'Sprint room not found.' });
+
+            await syncRoomLifecycle(room);
+            if (room.hostUserId !== req.userId) {
+                return res.status(403).json({ error: 'Only the room host can start the sprint.' });
+            }
+            if (room.status !== 'waiting') {
+                return res.status(409).json({ error: `Room cannot be started (status: ${room.status}).` });
+            }
+
+            const now = Date.now();
+            const endsAt = new Date(now + room.duration * 60000);
+            const submissionEndsAt = new Date(endsAt.getTime() + SUBMISSION_WINDOW_MS);
+
+            room.status = 'running';
+            room.startedAt = new Date(now);
+            room.endsAt = endsAt;
+            room.submissionEndsAt = submissionEndsAt;
+            await room.save();
+
+            // Notify all other participants that the sprint has begun
+            for (const p of room.participants) {
+                if (p.userId !== req.userId) {
+                    sendPushToUser(p.userId, {
+                        title: `🏃 Sprint Started — ${room.title}!`,
+                        body: `${room.hostName} started your ${room.duration}-minute sprint. Go write! ✍️`,
+                        data: { type: 'room_started', roomCode: room.code },
+                        channelId: 'sprint_bot_general'
+                    }).catch(() => {});
+                }
+            }
+
+            scheduleRoomEndPush(room.code, room.title, endsAt.getTime());
+
+            res.json({
+                success: true,
+                serverTime: new Date().toISOString(),
+                room: formatRoomPayload(room, req.userId)
+            });
+        } catch (e) { res.status(500).json({ error: e.message }); }
+    });
+
+    // ── AUTH: SUBMIT WORD COUNT TO SPRINT ROOM ──────────────────────────────
+    router.post('/api/user/rooms/:code/submit', requireUser, async (req, res) => {
+        try {
+            const code = String(req.params.code || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+            const words = parseInt(req.body?.words, 10);
+
+            if (isNaN(words) || words < 0 || words > 50000) {
+                return res.status(400).json({ error: 'Words must be between 0 and 50,000.' });
+            }
+
+            const room = await SprintRoom.findOne({ code });
+            if (!room) return res.status(404).json({ error: 'Sprint room not found.' });
+
+            await syncRoomLifecycle(room);
+            if (room.status === 'waiting') {
+                return res.status(409).json({ error: 'Wait for the host to start the sprint before submitting.' });
+            }
+            if (room.status === 'cancelled') {
+                return res.status(410).json({ error: 'This sprint room was cancelled.' });
+            }
+            if (room.status === 'finished') {
+                return res.status(409).json({ error: 'Submissions are closed — final rankings are already locked!' });
+            }
+
+            const participant = room.participants.find(p => p.userId === req.userId);
+            if (!participant) {
+                return res.status(403).json({ error: 'You must join this sprint room first.' });
+            }
+            if (participant.submitted) {
+                return res.status(409).json({ error: 'You have already submitted your word count for this sprint!' });
+            }
+
+            // Compute elapsed minutes (at least 1, capped at room duration)
+            const elapsedMin = room.startedAt
+                ? Math.max(1, Math.min(room.duration, Math.round((Date.now() - new Date(room.startedAt).getTime()) / 60000) || room.duration))
+                : room.duration;
+            const wpm = Math.round(words / Math.max(1, room.status === 'submitting' ? room.duration : elapsedMin));
+
+            if (wpm > 250 && words > 1000) {
+                return res.status(400).json({ error: `Word count looks unusually high (${wpm} WPM). Please double-check your entry.` });
+            }
+
+            participant.words = words;
+            participant.wpm = wpm;
+            participant.submitted = true;
+            participant.submittedAt = new Date();
+
+            const profile = req.userProfile;
+            let isNewBest = false;
+            let rankUp = null;
+            let newBadges = [];
+            let goalMessages = [];
+            let activeGoals = [];
+
+            if (words > 0 && !participant.loggedToProfile) {
+                participant.loggedToProfile = true;
+                profile.sprintCount = (profile.sprintCount || 0) + 1;
+                profile.totalSprintWords = (profile.totalSprintWords || 0) + words;
+                if (words > (profile.bestSprintWords || 0)) {
+                    profile.bestSprintWords = words;
+                    profile.bestSprintWpm = wpm;
+                    isNewBest = true;
+                }
+                const extraBadges = words >= 500 ? ['sprint_500'] : [];
+                const logRes = await applyWordLog(profile, words, `App_Room:${room.code}`, extraBadges);
+                rankUp = logRes.rankUp;
+                newBadges = logRes.newBadges;
+                goalMessages = logRes.goalMessages;
+                activeGoals = logRes.activeGoals;
+            } else {
+                activeGoals = await getActiveGoalsProgress(profile.userId, getLagosDateString());
+            }
+
+            // Auto-finish if timer already expired AND everyone has now submitted
+            const allSubmitted = room.participants.every(p => p.submitted);
+            if (room.status === 'submitting' && allSubmitted) {
+                room.status = 'finished';
+                await finalizeSprintRoomIfNeeded(room);
+                for (const p of room.participants) {
+                    if (p.userId !== req.userId) {
+                        sendPushToUser(p.userId, {
+                            title: `🏆 Sprint Results Ready — ${room.title}!`,
+                            body: `Everyone submitted! Open SprintBot to see your final rank & share the scorecard.`,
+                            data: { type: 'room_finished', roomCode: room.code },
+                            channelId: 'sprint_bot_general'
+                        }).catch(() => {});
+                    }
+                }
+            }
+
+            await room.save();
+            const user = await buildUserPayload(profile);
+
+            res.json({
+                success: true,
+                serverTime: new Date().toISOString(),
+                words,
+                wpm,
+                isNewBest,
+                rankUp,
+                newBadges,
+                goalMessages,
+                user,
+                activeGoals,
+                room: formatRoomPayload(room, req.userId)
+            });
+        } catch (e) { res.status(500).json({ error: e.message }); }
+    });
+
+    // ── AUTH: HOST FINISHES & LOCKS RANKINGS EARLY ──────────────────────────
+    router.post('/api/user/rooms/:code/finish', requireUser, async (req, res) => {
+        try {
+            const code = String(req.params.code || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+            const room = await SprintRoom.findOne({ code });
+            if (!room) return res.status(404).json({ error: 'Sprint room not found.' });
+
+            await syncRoomLifecycle(room);
+            if (room.hostUserId !== req.userId) {
+                return res.status(403).json({ error: 'Only the room host can finish the sprint.' });
+            }
+
+            if (roomEndTimers.has(room.code)) {
+                clearTimeout(roomEndTimers.get(room.code));
+                roomEndTimers.delete(room.code);
+            }
+
+            if (room.status === 'running') {
+                // Move to submitting window so participants can submit their counts
+                room.status = 'submitting';
+                room.endsAt = new Date();
+                room.submissionEndsAt = new Date(Date.now() + SUBMISSION_WINDOW_MS);
+                await room.save();
+                for (const p of room.participants) {
+                    if (p.userId !== req.userId && !p.submitted) {
+                        sendPushToUser(p.userId, {
+                            title: `🛑 Sprint Ended — ${room.title}!`,
+                            body: `${room.hostName} ended the sprint. Submit your word count now!`,
+                            data: { type: 'room_ended', roomCode: room.code },
+                            channelId: 'sprint_bot_general'
+                        }).catch(() => {});
+                    }
+                }
+            } else if (room.status === 'submitting') {
+                // Lock final rankings immediately
+                room.status = 'finished';
+                await finalizeSprintRoomIfNeeded(room);
+                await room.save();
+                for (const p of room.participants) {
+                    if (p.userId !== req.userId) {
+                        sendPushToUser(p.userId, {
+                            title: `🏆 Final Rankings Ready — ${room.title}!`,
+                            body: `Tap to see your rank and share the sprint scorecard.`,
+                            data: { type: 'room_finished', roomCode: room.code },
+                            channelId: 'sprint_bot_general'
+                        }).catch(() => {});
+                    }
+                }
+            } else if (room.status === 'waiting') {
+                room.status = 'cancelled';
+                await room.save();
+            }
+
+            res.json({
+                success: true,
+                serverTime: new Date().toISOString(),
+                room: formatRoomPayload(room, req.userId)
+            });
+        } catch (e) { res.status(500).json({ error: e.message }); }
+    });
+
+    // ── AUTH: LEAVE A SPRINT ROOM ───────────────────────────────────────────
+    router.post('/api/user/rooms/:code/leave', requireUser, async (req, res) => {
+        try {
+            const code = String(req.params.code || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+            const room = await SprintRoom.findOne({ code });
+            if (!room) return res.status(404).json({ error: 'Sprint room not found.' });
+
+            await syncRoomLifecycle(room);
+            if (room.status === 'finished') {
+                return res.json({ success: true });
+            }
+
+            room.participants = room.participants.filter(p => p.userId !== req.userId);
+            if (room.participants.length === 0) {
+                room.status = 'cancelled';
+                if (roomEndTimers.has(room.code)) {
+                    clearTimeout(roomEndTimers.get(room.code));
+                    roomEndTimers.delete(room.code);
+                }
+            } else if (room.hostUserId === req.userId) {
+                // Promote next writer to host
+                room.hostUserId = room.participants[0].userId;
+                room.hostName = room.participants[0].name;
+            }
+
+            await room.save();
             res.json({ success: true });
         } catch (e) { res.status(500).json({ error: e.message }); }
     });
