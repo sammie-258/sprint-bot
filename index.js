@@ -34,8 +34,8 @@ app.use(express.urlencoded({ limit: '10mb', extended: true }));
 
 app.use((req, res, next) => {
     res.header("Access-Control-Allow-Origin", "*");
-    res.header("Access-Control-Allow-Headers", "Origin, X-Requested-With, Content-Type, Accept, x-admin-password");
-    res.header("Access-Control-Allow-Methods", "GET, POST, DELETE, OPTIONS");
+    res.header("Access-Control-Allow-Headers", "Origin, X-Requested-With, Content-Type, Accept, x-admin-password, Authorization");
+    res.header("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS");
     if (req.method === 'OPTIONS') return res.sendStatus(200);
     next();
 });
@@ -187,7 +187,8 @@ if (!MONGO_URI) { console.error("❌ MONGO_URI missing"); process.exit(1); }
 //   WEB API ENDPOINTS
 // =======================
 const apiRoutes = require('./src/routes/api');
-app.use('/', apiRoutes({
+const userApiRoutes = require('./src/routes/userApi');
+const sharedAppState = {
     get sock() { return sock; },
     get isConnected() { return isConnected; },
     set isConnected(v) { isConnected = v; },
@@ -207,7 +208,9 @@ app.use('/', apiRoutes({
     clearAuthSession: async () => {
         if (typeof clearAuthSession === 'function') await clearAuthSession();
     }
-}));
+};
+app.use('/', apiRoutes(sharedAppState));
+app.use('/', userApiRoutes(sharedAppState));
 
 app.listen(PORT, '0.0.0.0', () => console.log(`🚀 Server on port ${PORT}`));
 setInterval(() => { http.get(`http://localhost:${PORT}/`, () => {}).on('error', () => {}); }, 5 * 60 * 1000);

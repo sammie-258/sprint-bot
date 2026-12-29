@@ -15,8 +15,10 @@ const Feedback = require('../models/Feedback');
 const ScheduledBroadcast = require('../models/ScheduledBroadcast');
 const SprintRecord = require('../models/SprintRecord');
 const StreakFreeze = require('../models/StreakFreeze');
+const Announcement = require('../models/Announcement');
 
 const { getRank, getNextRank, getDurationString, getActiveGoalsProgress, calculateUserWrapped } = require('../utils/helpers');
+const { sendPushToUser, sendBroadcastPush } = require('../utils/fcm');
 
 const TIMEZONE = "Africa/Lagos";
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || "admin123";
@@ -819,6 +821,24 @@ router.post('/api/admin/broadcast', requireAdmin, async (req, res) => {
             }
         }
         console.log(`✅ Broadcast complete. Sent to ${count} groups.`);
+
+        // Save to Writer App Announcements feed & push via FCM for worldwide broadcasts
+        if (!targetGroups || !Array.isArray(targetGroups) || targetGroups.length === 0) {
+            const cleanBody = String(message || 'New announcement from Sprint Bot').replace(/[*_`~]/g, '').trim();
+            Announcement.create({
+                title: '📢 Sprint Bot Announcement',
+                message: message || 'Image announcement',
+                hasImage: !!image,
+                source: 'instant'
+            }).catch(() => {});
+            sendBroadcastPush({
+                title: '📢 Sprint Bot Announcement',
+                body: cleanBody.slice(0, 220),
+                data: { type: 'announcement' },
+                channelId: 'sprint_bot_broadcasts'
+            }).catch(() => {});
+        }
+
         res.json({ success: true, count });
     } catch (e) { 
         console.error("❌ Broadcast error:", e);
@@ -837,6 +857,12 @@ router.post('/api/admin/writers/freeze', requireAdmin, async (req, res) => {
         freeze.freezesAvailable += addAmount;
         await freeze.save();
         console.log(`🛡️ Admin granted ${amount} freeze(s) to ${userId}. New total: ${freeze.freezesAvailable}`);
+        sendPushToUser(userId, {
+            title: '🛡️ Streak Freeze Received!',
+            body: `Admin granted you ${addAmount} streak freeze${addAmount !== 1 ? 's' : ''}. You now have ${freeze.freezesAvailable} available.`,
+            data: { type: 'freeze_granted', newTotal: freeze.freezesAvailable },
+            channelId: 'sprint_bot_general'
+        }).catch(() => {});
         res.json({ success: true, newTotal: freeze.freezesAvailable });
     } catch (e) { res.status(500).json({ error: e.message }); }
 });

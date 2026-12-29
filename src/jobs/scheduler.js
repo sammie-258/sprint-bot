@@ -7,7 +7,9 @@ const UserProfile = require('../models/UserProfile');
 const WeeklyChallenge = require('../models/WeeklyChallenge');
 const StreakFreeze = require('../models/StreakFreeze');
 const BotState = require('../models/BotState');
+const Announcement = require('../models/Announcement');
 const { getRank, getMaxFreezes, getLagosDateString, getLagosMonthName } = require('../utils/helpers');
+const { sendPushToUser, sendBroadcastPush } = require('../utils/fcm');
 
 module.exports = function(appState) {
     const { getTodayDateGMT1, awardBadge, startSprintSession, TIMEZONE, pushActivity } = appState;
@@ -123,6 +125,22 @@ module.exports = function(appState) {
                     broadcast.status = 'completed';
                     await broadcast.save();
                     pushActivity('broadcast', 'Scheduled broadcast delivered', '📢');
+
+                    if (!broadcast.targetGroups || broadcast.targetGroups.length === 0) {
+                        const cleanBody = String(broadcast.message || 'New announcement from Sprint Bot').replace(/[*_`~]/g, '').trim();
+                        Announcement.create({
+                            title: '📢 Sprint Bot Announcement',
+                            message: broadcast.message || 'Image announcement',
+                            hasImage: !!broadcast.image,
+                            source: 'scheduled'
+                        }).catch(() => {});
+                        sendBroadcastPush({
+                            title: '📢 Sprint Bot Announcement',
+                            body: cleanBody.slice(0, 220),
+                            data: { type: 'announcement' },
+                            channelId: 'sprint_bot_broadcasts'
+                        }).catch(() => {});
+                    }
                 } catch (e) {
                     broadcast.retryCount = (broadcast.retryCount || 0) + 1;
                     if (broadcast.retryCount >= 5) broadcast.status = 'failed';
@@ -139,7 +157,6 @@ module.exports = function(appState) {
     // 2. STREAK REMINDERS (17:00 & 23:00)
     // ==========================================
     const runStreakReminder = async (type = 'final') => {
-        if (!appState.isConnected || !appState.sock) return;
         try {
             const today = getTodayDateGMT1();
 
@@ -159,6 +176,26 @@ module.exports = function(appState) {
             pushActivity('system', `Running streak reminder [${label}] for ${atRiskProfiles.length} authors`, '🔥');
 
             if (!atRiskProfiles.length) return;
+
+            // Send FCM push notifications to Writer App users (independent of WhatsApp connection)
+            for (const profile of atRiskProfiles) {
+                if (profile.fcmTokens && profile.fcmTokens.length > 0) {
+                    const pushTitle = type === 'evening'
+                        ? `🔥 Protect your ${profile.currentStreak}-day streak!`
+                        : `⚠️ 1 Hour Left — Save your ${profile.currentStreak}-day streak!`;
+                    const pushBody = type === 'evening'
+                        ? `You haven't logged words today yet. Tap to log or start a quick sprint!`
+                        : `Less than 1 hour before midnight WAT! Log your words now so your streak doesn't reset.`;
+                    sendPushToUser(profile.userId, {
+                        title: pushTitle,
+                        body: pushBody,
+                        data: { type: 'streak_reminder', urgency: type, streak: profile.currentStreak },
+                        channelId: 'sprint_bot_streaks'
+                    }, 'streakReminders').catch(() => {});
+                }
+            }
+
+            if (!appState.isConnected || !appState.sock) return;
 
             // Map each user to their most recent active group
             const atRiskUserIds = atRiskProfiles.map(p => p.userId);
@@ -393,6 +430,12 @@ module.exports = function(appState) {
                                     freeze.freezesAvailable += 1;
                                     freeze.lastEarnedDate = today;
                                     await freeze.save();
+                                    sendPushToUser(profile.userId, {
+                                        title: '🛡️ Streak Freeze Earned!',
+                                        body: `Congrats on your ${profile.currentStreak}-day streak! You now have ${freeze.freezesAvailable}/${maxFreezes} streak freeze(s).`,
+                                        data: { type: 'freeze_earned', streak: profile.currentStreak },
+                                        channelId: 'sprint_bot_streaks'
+                                    }, 'streakReminders').catch(() => {});
                                     try {
                                         const recent = await DailyStats.findOne({ userId: profile.userId }).sort({ timestamp: -1 });
                                         if (recent?.groupId) {
@@ -418,6 +461,12 @@ module.exports = function(appState) {
                             await freeze.save();
                             profile.lastActiveDate = yesterday; // Protect the streak
                             await profile.save();
+                            sendPushToUser(profile.userId, {
+                                title: '🛡️ Streak Freeze Auto-Used!',
+                                body: `A streak freeze saved your ${profile.currentStreak}-day streak! ${freeze.freezesAvailable} freeze(s) left.`,
+                                data: { type: 'freeze_used', streak: profile.currentStreak },
+                                channelId: 'sprint_bot_streaks'
+                            }, 'streakReminders').catch(() => {});
                             try {
                                 const recent = await DailyStats.findOne({ userId: profile.userId }).sort({ timestamp: -1 });
                                 if (recent?.groupId) {
